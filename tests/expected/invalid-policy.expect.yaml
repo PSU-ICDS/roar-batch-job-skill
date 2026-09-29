@@ -1,0 +1,8 @@
+# Values that violate the site profile must be rejected.
+status: invalid
+errors_contain:
+  - "account 'someone-elses-acct' is not an allowed account"
+  - "exceeds the example-cpu limit of 2-00:00:00"
+  - "partition example-cpu has no GPUs"
+  - "exceeds the example-cpu limit of 128 GB"
+  - "workdir /home/jdoe/project is not under an allowed root"

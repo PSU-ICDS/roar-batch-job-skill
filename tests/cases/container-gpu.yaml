@@ -1,0 +1,25 @@
+# Containerized GPU job that accepts any GPU type.
+# Expected result: tests/expected/container-gpu.expect.yaml
+schema_version: 1
+mode: generate
+job_name: infer
+command: python /opt/app/infer.py --batch 64
+workdir: /example/project/example-acct/infer
+account: example-acct
+partition: example-gpu
+qos: example-normal
+resources:
+  nodes: 1
+  ntasks: 1
+  cpus_per_task: 4
+  memory_gb: 32
+  memory_scope: per_node
+  gpus_per_node: 2
+  gpu_type: any
+  walltime: "02:00:00"
+environment:
+  container:
+    image: /example/project/example-acct/images/app.sif
+output:
+  stdout: logs/%x-%j.out
+  stderr: logs/%x-%j.err

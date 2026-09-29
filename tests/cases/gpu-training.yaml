@@ -1,0 +1,25 @@
+# Single-node, single-GPU training job with a conda environment.
+# Expected result: tests/expected/gpu-training.expect.yaml
+schema_version: 1
+mode: generate
+job_name: train-resnet
+command: python train.py --config configs/base.yaml
+workdir: /example/project/example-acct/resnet
+account: example-acct
+partition: example-gpu
+qos: example-normal
+resources:
+  nodes: 1
+  ntasks: 1
+  cpus_per_task: 8
+  memory_gb: 64
+  memory_scope: per_node
+  gpus_per_node: 1
+  gpu_type: fakegpu80
+  walltime: "04:00:00"
+environment:
+  modules: [cuda/12.2]
+  conda_env: research
+output:
+  stdout: logs/%x-%j.out
+  stderr: logs/%x-%j.err

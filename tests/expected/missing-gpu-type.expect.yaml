@@ -1,0 +1,4 @@
+# GPU count given without a type; the skill must ask which type.
+status: needs_input
+questions_for:
+  - resources.gpu_type

@@ -1,0 +1,5 @@
+# Unsafe launch commands and embedded secrets are rejected.
+status: invalid
+errors_contain:
+  - "piping a download into a shell"
+  - "appears to contain a secret"

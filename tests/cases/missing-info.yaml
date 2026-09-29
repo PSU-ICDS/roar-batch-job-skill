@@ -1,0 +1,22 @@
+# Vague GPU request; the skill must ask instead of inventing values.
+# Expected result: tests/expected/missing-info.expect.yaml
+schema_version: 1
+mode: plan
+job_name: train
+command: python train.py
+workdir: /example/project/example-acct/train
+account: null
+partition: null
+qos: null
+resources:
+  nodes: 1
+  ntasks: 1
+  cpus_per_task: 8
+  memory_gb: 64
+  memory_scope: null
+  gpus_per_node: 1
+  gpu_type: null
+  walltime: null
+output:
+  stdout: logs/%x-%j.out
+  stderr: logs/%x-%j.err

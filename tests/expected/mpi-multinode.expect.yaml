@@ -1,0 +1,2 @@
+# Two-node MPI job with per-CPU memory and a dependency.
+status: ready

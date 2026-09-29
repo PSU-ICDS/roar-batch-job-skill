@@ -1,0 +1,17 @@
+# Array jobs must use %A and %a in output paths.
+# Expected result: tests/expected/array-output-collision.expect.yaml
+schema_version: 1
+job_name: sweep
+command: python sweep.py
+workdir: /example/project/example-acct/sweep
+account: example-acct
+partition: example-cpu
+resources:
+  memory_gb: 2
+  memory_scope: per_node
+  walltime: "00:10:00"
+array:
+  spec: "1-5000"
+output:
+  stdout: logs/%x-%j.out
+  stderr: logs/%x-%j.err

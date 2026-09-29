@@ -1,0 +1,4 @@
+# Directives do not expand shell variables, so $USER paths are rejected.
+status: invalid
+errors_contain:
+  - "write the literal username, not $USER"

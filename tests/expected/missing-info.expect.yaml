@@ -1,0 +1,7 @@
+# Vague GPU request; the skill must ask instead of inventing values.
+status: needs_input
+questions_for:
+  - account
+  - partition
+  - resources.walltime
+  - resources.memory_scope

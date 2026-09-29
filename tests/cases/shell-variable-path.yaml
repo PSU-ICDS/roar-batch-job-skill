@@ -1,0 +1,15 @@
+# Directives do not expand shell variables, so $USER paths are rejected.
+# Expected result: tests/expected/shell-variable-path.expect.yaml
+schema_version: 1
+job_name: vars
+command: python run.py
+workdir: /example/scratch/$USER/run
+account: example-acct
+partition: example-cpu
+resources:
+  memory_gb: 2
+  memory_scope: per_node
+  walltime: "00:10:00"
+output:
+  stdout: logs/%x-%j.out
+  stderr: logs/%x-%j.err

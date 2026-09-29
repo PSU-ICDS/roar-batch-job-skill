@@ -1,0 +1,17 @@
+# GPU count given without a type; the skill must ask which type.
+# Expected result: tests/expected/missing-gpu-type.expect.yaml
+schema_version: 1
+job_name: train
+command: python train.py
+workdir: /example/project/example-acct/train
+account: example-acct
+partition: example-gpu
+resources:
+  memory_gb: 64
+  memory_scope: per_node
+  gpus_per_node: 1
+  gpu_type: null
+  walltime: "04:00:00"
+output:
+  stdout: logs/%x-%j.out
+  stderr: logs/%x-%j.err

@@ -1,0 +1,94 @@
+# Site profile template for the hpc-batch-job skill.
+#
+# Copy this file to assets/site-profile.yaml and replace every REPLACE_WITH_
+# value with a value verified by your HPC center. The validators refuse to
+# mark any job as ready while a placeholder remains.
+#
+#   python3 scripts/validate_profile.py assets/site-profile.yaml
+#
+# Do not put secrets, tokens, or credentials in this file.
+
+schema_version: 1
+
+unit:
+  name: REPLACE_WITH_UNIT_NAME
+  owner: REPLACE_WITH_OWNER_NAME_OR_TEAM
+  support_contact: REPLACE_WITH_SUPPORT_EMAIL_OR_URL
+  policy_last_verified: REPLACE_WITH_YYYY-MM-DD
+
+scheduler:
+  type: slurm
+  version: REPLACE_WITH_SLURM_VERSION        # e.g. "23.11"
+  cluster: REPLACE_WITH_CLUSTER_NAME
+
+# Accounts (allocations) this unit may charge. Users are always asked which
+# account to use unless default_account is set.
+accounts:
+  - name: REPLACE_WITH_UNIT_ACCOUNT
+    description: REPLACE_WITH_ACCOUNT_DESCRIPTION
+default_account: null
+
+# One entry per partition the unit may use. Limits are per job unless noted.
+# Wall times use HH:MM:SS or D-HH:MM:SS.
+partitions:
+  - name: REPLACE_WITH_CPU_PARTITION
+    purpose: cpu
+    max_walltime: REPLACE_WITH_MAX_WALLTIME
+    max_nodes: REPLACE_WITH_MAX_NODES
+    cpus_per_node: REPLACE_WITH_CPUS_PER_NODE
+    mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE
+    gpus_per_node: 0
+    gpu_types: []
+    allowed_qos: [REPLACE_WITH_QOS_NAME]
+  - name: REPLACE_WITH_GPU_PARTITION
+    purpose: gpu
+    max_walltime: REPLACE_WITH_MAX_WALLTIME
+    max_nodes: REPLACE_WITH_MAX_NODES
+    cpus_per_node: REPLACE_WITH_CPUS_PER_NODE
+    mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE
+    gpus_per_node: REPLACE_WITH_GPUS_PER_NODE
+    gpu_types: [REPLACE_WITH_GPU_TYPE]
+    allowed_qos: [REPLACE_WITH_QOS_NAME]
+
+# Set qos to [] if your site does not use QoS. max_walltime may be null.
+qos:
+  - name: REPLACE_WITH_QOS_NAME
+    max_walltime: null
+default_qos: null
+
+# How GPUs are requested: "gres" renders --gres=gpu[:type]:N,
+# "gpus-per-node" renders --gpus-per-node=[type:]N.
+gpu_directive: gres
+
+storage:
+  # Working directories and output paths must fall under one of these roots.
+  # $USER matches any single path component.
+  allowed_roots:
+    - REPLACE_WITH_PROJECT_ROOT              # e.g. /project/myaccount
+    - REPLACE_WITH_SCRATCH_ROOT              # e.g. /scratch/$USER
+  scratch_root: REPLACE_WITH_SCRATCH_ROOT
+
+environment:
+  # Shell line that makes the `module` command available, or null.
+  module_init: null
+  # Run `module purge` before loading modules.
+  module_purge: true
+  # Shell line that makes `conda activate` available, or null if conda is
+  # not supported.
+  conda_init: null
+  # apptainer, singularity, or null if containers are not supported.
+  container_runtime: null
+
+commands:
+  submit: sbatch
+  test_only: sbatch --test-only
+  monitor:
+    - squeue -j JOBID
+    - sacct -j JOBID --format=JobID,JobName,State,Elapsed,MaxRSS,ExitCode
+  cancel: scancel JOBID
+
+policies:
+  max_array_tasks: REPLACE_WITH_MAX_ARRAY_TASKS
+  # Keep false until your unit has reviewed and tested the skill. When false,
+  # the skill gives users the submission command instead of running it.
+  allow_submission: false

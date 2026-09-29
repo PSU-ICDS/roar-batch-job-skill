@@ -1,0 +1,16 @@
+# The debug QoS has a shorter wall-time limit than the partition.
+# Expected result: tests/expected/qos-walltime.expect.yaml
+schema_version: 1
+job_name: quick-test
+command: python test.py
+workdir: /example/project/example-acct/test
+account: example-acct
+partition: example-cpu
+qos: example-debug
+resources:
+  memory_gb: 4
+  memory_scope: per_node
+  walltime: "02:00:00"
+output:
+  stdout: logs/%x-%j.out
+  stderr: logs/%x-%j.err

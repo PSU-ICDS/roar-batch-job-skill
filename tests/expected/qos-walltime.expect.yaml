@@ -1,0 +1,4 @@
+# The debug QoS has a shorter wall-time limit than the partition.
+status: invalid
+errors_contain:
+  - "exceeds the example-debug QoS limit of 01:00:00"

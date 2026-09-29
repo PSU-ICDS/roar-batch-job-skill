@@ -1,0 +1,5 @@
+# Array jobs must use %A and %a in output paths.
+status: invalid
+errors_contain:
+  - "must include %A and %a for job arrays"
+  - "array has 5000 tasks; the site limit is 1000"

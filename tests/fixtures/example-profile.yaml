@@ -1,0 +1,75 @@
+# Test-only site profile. Every value is deliberately fake.
+# Never copy these values into a real site profile.
+
+schema_version: 1
+
+unit:
+  name: Example Research Unit
+  owner: Example Research Computing Team
+  support_contact: support@example.invalid
+  policy_last_verified: "2000-01-01"
+
+scheduler:
+  type: slurm
+  version: "0.0"
+  cluster: example-cluster
+
+accounts:
+  - name: example-acct
+    description: Fake allocation for tests
+  - name: example-acct-2
+    description: Second fake allocation for tests
+default_account: null
+
+partitions:
+  - name: example-cpu
+    purpose: cpu
+    max_walltime: "2-00:00:00"
+    max_nodes: 4
+    cpus_per_node: 32
+    mem_gb_per_node: 128
+    gpus_per_node: 0
+    gpu_types: []
+    allowed_qos: [example-normal, example-debug]
+  - name: example-gpu
+    purpose: gpu
+    max_walltime: "1-00:00:00"
+    max_nodes: 2
+    cpus_per_node: 48
+    mem_gb_per_node: 256
+    gpus_per_node: 4
+    gpu_types: [fakegpu80]
+    allowed_qos: [example-normal]
+
+qos:
+  - name: example-normal
+    max_walltime: null
+  - name: example-debug
+    max_walltime: "01:00:00"
+default_qos: example-normal
+
+gpu_directive: gres
+
+storage:
+  allowed_roots:
+    - /example/project/example-acct
+    - /example/scratch/$USER
+  scratch_root: /example/scratch/$USER
+
+environment:
+  module_init: source /etc/profile.d/modules.sh
+  module_purge: true
+  conda_init: source /example/software/conda/etc/profile.d/conda.sh
+  container_runtime: apptainer
+
+commands:
+  submit: sbatch
+  test_only: sbatch --test-only
+  monitor:
+    - squeue -j JOBID
+    - sacct -j JOBID --format=JobID,JobName,State,Elapsed,MaxRSS,ExitCode
+  cancel: scancel JOBID
+
+policies:
+  max_array_tasks: 1000
+  allow_submission: false

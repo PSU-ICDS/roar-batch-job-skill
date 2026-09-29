@@ -1,0 +1,2 @@
+# Single-node, single-GPU training job with a conda environment.
+status: ready

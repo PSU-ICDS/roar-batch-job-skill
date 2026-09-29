@@ -1,0 +1,23 @@
+# Two-node MPI job with per-CPU memory and a dependency.
+# Expected result: tests/expected/mpi-multinode.expect.yaml
+schema_version: 1
+mode: generate
+job_name: mpi-sim
+command: ./simulate --input input.dat
+workdir: /example/project/example-acct/sim
+account: example-acct
+partition: example-cpu
+qos: example-normal
+resources:
+  nodes: 2
+  ntasks: 64
+  cpus_per_task: 1
+  memory_gb: 1.5
+  memory_scope: per_cpu
+  walltime: "1-12:00:00"
+dependency: afterok:123456
+environment:
+  modules: [gcc/12, openmpi/4.1]
+output:
+  stdout: /example/scratch/jdoe/logs/%x-%j.out
+  stderr: /example/scratch/jdoe/logs/%x-%j.err

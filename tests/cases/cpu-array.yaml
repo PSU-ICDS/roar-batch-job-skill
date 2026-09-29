@@ -1,0 +1,25 @@
+# CPU parameter sweep as a job array with a concurrency limit.
+# Expected result: tests/expected/cpu-array.expect.yaml
+schema_version: 1
+mode: generate
+job_name: sweep
+command: python sweep.py --index "$SLURM_ARRAY_TASK_ID"
+workdir: /example/scratch/jdoe/sweep
+account: example-acct-2
+partition: example-cpu
+qos: null
+resources:
+  nodes: 1
+  ntasks: 1
+  cpus_per_task: 2
+  memory_gb: 4
+  memory_scope: per_node
+  walltime: "00:30:00"
+array:
+  spec: "0-99"
+  max_concurrent: 20
+environment:
+  modules: [python/3.11]
+output:
+  stdout: logs/%x-%A_%a.out
+  stderr: logs/%x-%A_%a.err

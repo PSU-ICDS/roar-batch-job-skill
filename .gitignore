@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
+
+# Rendered job scripts and logs from local experiments
+*.sbatch
+!tests/expected/*.sbatch
+!tests/unit/expected/*.sbatch
+logs/
+*.zip

@@ -1,0 +1,21 @@
+# Values that violate the site profile must be rejected.
+# Expected result: tests/expected/invalid-policy.expect.yaml
+schema_version: 1
+job_name: too-big
+command: python big.py
+workdir: /home/jdoe/project
+account: someone-elses-acct
+partition: example-cpu
+qos: example-normal
+resources:
+  nodes: 1
+  ntasks: 1
+  cpus_per_task: 8
+  memory_gb: 512
+  memory_scope: per_node
+  gpus_per_node: 1
+  gpu_type: fakegpu80
+  walltime: "3-00:00:00"
+output:
+  stdout: logs/%x-%j.out
+  stderr: logs/%x-%j.err
