@@ -5,7 +5,7 @@ This file records the changes the Roar customization needed in the **portable** 
 - **Based on:** template commit `c50b455` ("Initial Template", CHANGELOG `0.1.0` + Unreleased)
 - **Skill version after changes:** `0.2.0` (all additions are optional and backward compatible, so this is a MINOR bump)
 - **Roar source:** https://docs.icds.psu.edu
-- **Branch:** `roar-customization`
+- **Commit:** the Roar customization commit on `main` after `c50b455`
 
 ## How to upstream
 

@@ -64,7 +64,7 @@ Status key: **open**, **assumed** (a provisional answer is in the draft; confirm
 
 ```bash
 ssh <userid>@submit.hpc.psu.edu
-git clone -b roar-customization git@github.com:PSU-ICDS/roar-batch-job-skill.git
+git clone git@github.com:PSU-ICDS/roar-batch-job-skill.git
 cd roar-batch-job-skill
 bash tools/roar-facts.sh                       # read-only; writes roar-facts.txt
 bash tools/roar-facts.sh --probe-job open      # optional: also runs a 2-minute debug job on basic
