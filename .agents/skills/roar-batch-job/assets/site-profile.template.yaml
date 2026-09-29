@@ -23,6 +23,11 @@ scheduler:
 
 # Accounts (allocations) this unit may charge. Users are always asked which
 # account to use unless default_account is set.
+# An entry has either `name` (exact) or `pattern` (a regular expression that
+# must match the whole account name; description is then required). Optional:
+# `example` (shown to users instead of the regex) and `allowed_partitions`
+# (restrict the account to these partitions). Pattern matches check the name
+# format only; users confirm membership with commands.account_check.
 accounts:
   - name: REPLACE_WITH_UNIT_ACCOUNT
     description: REPLACE_WITH_ACCOUNT_DESCRIPTION
@@ -30,6 +35,24 @@ default_account: null
 
 # One entry per partition the unit may use. Limits are per job unless noted.
 # Wall times use HH:MM:SS or D-HH:MM:SS.
+#
+# Heterogeneous partitions: instead of cpus_per_node, mem_gb_per_node,
+# gpus_per_node, and gpu_types, list node_classes, one per kind of node:
+#   node_classes:
+#     - name: a100-nodes
+#       features: [a100, cascadelake]    # Slurm features usable in --constraint
+#       cpus_per_node: 48
+#       mem_gb_per_node: 370
+#       gpus_per_node: 2
+#       gpu_types: [a100]
+# A request must fit at least one class. Constraints are allowed only on
+# partitions with node_classes.
+#
+# Optional partition-selection fields (used to recommend the cheapest
+# partition that fits; the user still confirms):
+#   mem_gb_per_core: 4     # memory above this ratio is billed as extra cores
+#   cost_weight: 1         # relative cost per billed core
+#   recommend: false       # never recommend (e.g. allocation-only partitions)
 partitions:
   - name: REPLACE_WITH_CPU_PARTITION
     purpose: cpu
@@ -51,10 +74,14 @@ partitions:
     allowed_qos: [REPLACE_WITH_QOS_NAME]
 
 # Set qos to [] if your site does not use QoS. max_walltime may be null.
+# Each QoS may have an optional description shown to users.
+# qos_required: false omits --qos when the user does not choose one, so the
+# scheduler applies the partition's default QoS.
 qos:
   - name: REPLACE_WITH_QOS_NAME
     max_walltime: null
 default_qos: null
+qos_required: true
 
 # How GPUs are requested: "gres" renders --gres=gpu[:type]:N,
 # "gpus-per-node" renders --gpus-per-node=[type:]N.
@@ -82,6 +109,10 @@ environment:
 commands:
   submit: sbatch
   test_only: sbatch --test-only
+  # Optional: cost estimate for a script (SCRIPT is substituted), and a command
+  # that lists the accounts the user may charge. null if unavailable.
+  estimate: null
+  account_check: null
   monitor:
     - squeue -j JOBID
     - sacct -j JOBID --format=JobID,JobName,State,Elapsed,MaxRSS,ExitCode
@@ -92,3 +123,6 @@ policies:
   # Keep false until your unit has reviewed and tested the skill. When false,
   # the skill gives users the submission command instead of running it.
   allow_submission: false
+  # false rejects gpu_type "any" (useful when untyped requests may be given
+  # the most expensive GPU).
+  allow_any_gpu_type: true

@@ -1,9 +1,10 @@
 ---
-name: hpc-batch-job
+name: roar-batch-job
 description: Create, validate, and explain Slurm batch-job scripts for the local HPC cluster using the unit's site profile. Use when the user asks to run a program on the cluster, requests a Slurm job script, needs help choosing CPUs, memory, GPUs, or wall time, wants a job array, or asks how to submit, monitor, cancel, or debug a batch job.
+license: Apache-2.0 (see LICENSE and NOTICE at the repository root)
 compatibility: Requires Python 3.9+ with PyYAML for the bundled validators. Scheduler command-line tools are needed only for optional test-only validation or confirmed submission.
 metadata:
-  skill_version: "0.1.0"
+  skill_version: "0.2.0"
   scheduler_family: slurm
   template: "true"
 ---
@@ -38,7 +39,8 @@ Build a structured request (the schema is in `references/request-schema.md`). Co
 - expected wall time;
 - nodes, tasks, CPUs per task, memory and its scope (per node or per CPU);
 - GPU count per node and GPU type, if any;
-- account, partition, and QoS;
+- account, partition, and QoS (QoS only if the site profile requires it or the user wants a non-default one);
+- node features (`--constraint`), only if the user needs specific hardware;
 - job array specification, if any;
 - dependencies on other jobs, if any;
 - output and error paths;
@@ -49,7 +51,7 @@ Build a structured request (the schema is in `references/request-schema.md`). Co
 
 ### 1. Plan
 
-Summarize the request as a structured resource plan in YAML. List unknowns and assumptions separately. Ask focused questions for every required value that is still `null`, and ask them together rather than one per turn.
+Summarize the request as a structured resource plan in YAML. List unknowns and assumptions separately. Ask focused questions for every required value that is still `null`, and ask them together rather than one per turn. If the user has not chosen a partition, leave it `null` and collect wall time, memory, CPUs, nodes, and GPUs first: the validator then recommends the cheapest partition that fits.
 
 ### 2. Validate
 
@@ -59,7 +61,7 @@ Write the request to a file and run:
 python3 scripts/validate_request.py path/to/request.yaml
 ```
 
-The validator prints a JSON report with `status` set to `ready`, `needs_input`, or `invalid`. It exits 0 only for `ready`. For `needs_input`, ask the listed questions. For `invalid`, explain each error and propose a compliant alternative that uses only values from the site profile.
+The validator prints a JSON report with `status` set to `ready`, `needs_input`, or `invalid`. It exits 0 only for `ready`. For `needs_input`, ask the listed questions. When the report includes a `recommendation`, present the first entry as the suggested partition with its reason and the alternatives, and let the user choose. Never fill in the partition yourself. Relay cost notes (memory billed as extra cores, a cheaper partition that fits) so the user can decide. When an account matches a pattern rather than an exact name, tell the user to confirm they may charge it with the profile's `commands.account_check`. For `invalid`, explain each error and propose a compliant alternative that uses only values from the site profile.
 
 If you cannot run scripts (for example, in a chatbot without code execution), check every value against the site profile yourself. Tell the user plainly that the script has not been machine-validated, give them the structured request as YAML, and give them the commands above to validate it on the cluster.
 
@@ -83,7 +85,7 @@ Show the script and a compact runbook:
 - an explanation of every site-specific directive;
 - output and error file locations;
 - environment setup;
-- validation, submission, monitoring, and cancellation commands, taken from `commands` in the site profile.
+- validation, cost-estimate (`commands.estimate`, if set), submission, monitoring, and cancellation commands, taken from `commands` in the site profile.
 
 ### 5. Submit or monitor
 

@@ -20,7 +20,7 @@ Do not weaken the safety rules in `SKILL.md` or the validators to get a request 
 - [ ] 2. Choose a license for your copy and record the owner, following your institution's rules.
 - [ ] 3. Copy the template files:
   ```bash
-  cd .agents/skills/hpc-batch-job
+  cd .agents/skills/roar-batch-job
   cp assets/site-profile.template.yaml assets/site-profile.yaml
   cp references/site-policy.template.md references/site-policy.md
   cp references/slurm.template.md references/slurm.md

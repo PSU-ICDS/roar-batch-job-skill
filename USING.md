@@ -96,7 +96,7 @@ sacct -j JOBID --format=JobID,JobName,State,Elapsed,MaxRSS,ExitCode
 If you used a chatbot, or want to double-check, run the validator from your unit's copy of the skill on the cluster. It uses the structured request (YAML) the AI produced:
 
 ```bash
-S=path/to/hpc-batch-job/scripts
+S=path/to/roar-batch-job/scripts
 python3 $S/validate_request.py request.yaml --check-paths
 python3 $S/render_slurm.py request.yaml --output job.sbatch
 ```
@@ -114,10 +114,10 @@ Claude's web and desktop apps support uploaded skills. See [Use skills in Claude
 **One-time setup:**
 
 1. Turn on **code execution and file creation** in Claude's settings. On Team and Enterprise plans, an organization owner may need to allow it.
-2. Get your unit's skill ZIP file (`hpc-batch-job.zip`). If your organization provisions skills centrally, it may already be in your skills list.
+2. Get your unit's skill ZIP file (`roar-batch-job.zip`). If your organization provisions skills centrally, it may already be in your skills list.
 3. Upload it from the Skills section of Claude's settings (currently **Customize → Skills → + → Upload a skill**) and make sure it is toggled on.
 
-**Use:** Ask naturally ("Write a Slurm job for…"), or name the skill ("Use the hpc-batch-job skill to…"). Claude may run the bundled validator in its sandbox, but the sandbox cannot see your cluster. Run `sbatch --test-only`, and optionally `validate_request.py --check-paths`, yourself.
+**Use:** Ask naturally ("Write a Slurm job for…"), or name the skill ("Use the roar-batch-job skill to…"). Claude may run the bundled validator in its sandbox, but the sandbox cannot see your cluster. Run `sbatch --test-only`, and optionally `validate_request.py --check-paths`, yourself.
 
 **Updating:** When your unit releases a new version, upload the new ZIP to replace the old one.
 
@@ -125,7 +125,7 @@ Claude's web and desktop apps support uploaded skills. See [Use skills in Claude
 
 For chatbots that cannot load a skill bundle, give the chatbot the skill files and an activation prompt.
 
-**Files to provide** (from your unit's copy of `.agents/skills/hpc-batch-job/`):
+**Files to provide** (from your unit's copy of `.agents/skills/roar-batch-job/`):
 
 | File | Why |
 |---|---|
@@ -166,16 +166,16 @@ A coding harness (Claude Code, Codex, Gemini CLI, GitHub Copilot agent mode, Cur
 
 Pick one:
 
-- **Work inside your unit's skill repository.** Clone it, `cd` into it, and start your tool there. The skill is in `.agents/skills/hpc-batch-job/`, which most tools read automatically.
+- **Work inside your unit's skill repository.** Clone it, `cd` into it, and start your tool there. The skill is in `.agents/skills/roar-batch-job/`, which most tools read automatically.
 - **Add it to your own project.** Link the skill into your project's `.agents/skills/` (or the tool's own directory; see the table):
   ```bash
   mkdir -p .agents/skills
-  ln -s /path/to/unit-skill-repo/.agents/skills/hpc-batch-job .agents/skills/hpc-batch-job
+  ln -s /path/to/unit-skill-repo/.agents/skills/roar-batch-job .agents/skills/roar-batch-job
   ```
 - **Install it for all your projects.** Link it into your personal skills directory (see the table):
   ```bash
   mkdir -p ~/.agents/skills
-  ln -s /path/to/unit-skill-repo/.agents/skills/hpc-batch-job ~/.agents/skills/hpc-batch-job
+  ln -s /path/to/unit-skill-repo/.agents/skills/roar-batch-job ~/.agents/skills/roar-batch-job
   ```
 
 Symlinks keep you on your unit's current version. Run `git pull` in the skill repository to update.
@@ -184,17 +184,17 @@ Symlinks keep you on your unit's current version. Run `git pull` in the skill re
 
 | Tool | Project directory | Personal directory | Invoke explicitly | Docs |
 |---|---|---|---|---|
-| **Claude Code** | `.claude/skills/` | `~/.claude/skills/` | `/hpc-batch-job` | [adapters/claude-code-install.md](adapters/claude-code-install.md) |
-| **OpenAI Codex** (CLI, IDE) | `.agents/skills/` | `~/.agents/skills/` | `$hpc-batch-job`, or pick from `/skills` | [adapters/codex-install.md](adapters/codex-install.md) |
+| **Claude Code** | `.claude/skills/` | `~/.claude/skills/` | `/roar-batch-job` | [adapters/claude-code-install.md](adapters/claude-code-install.md) |
+| **OpenAI Codex** (CLI, IDE) | `.agents/skills/` | `~/.agents/skills/` | `$roar-batch-job`, or pick from `/skills` | [adapters/codex-install.md](adapters/codex-install.md) |
 | **Gemini CLI** | `.agents/skills/` or `.gemini/skills/` | `~/.agents/skills/` or `~/.gemini/skills/` | Ask for it by name; approve the activation prompt. `/skills list` shows loaded skills. | [adapters/gemini-install.md](adapters/gemini-install.md) |
-| **GitHub Copilot** (VS Code, Copilot CLI) | `.agents/skills/`, `.github/skills/`, or `.claude/skills/` | `~/.agents/skills/` or `~/.copilot/skills/` | `/hpc-batch-job` in chat | [adapters/other-coding-harnesses.md](adapters/other-coding-harnesses.md) |
+| **GitHub Copilot** (VS Code, Copilot CLI) | `.agents/skills/`, `.github/skills/`, or `.claude/skills/` | `~/.agents/skills/` or `~/.copilot/skills/` | `/roar-batch-job` in chat | [adapters/other-coding-harnesses.md](adapters/other-coding-harnesses.md) |
 | **Cursor** | `.agents/skills/` or `.cursor/skills/` | `~/.agents/skills/` or `~/.cursor/skills/` | Ask for it by name | [adapters/other-coding-harnesses.md](adapters/other-coding-harnesses.md) |
 | **OpenCode** | `.agents/skills/`, `.opencode/skills/`, or `.claude/skills/` | `~/.agents/skills/` or `~/.config/opencode/skills/` | Ask for it by name | [adapters/other-coding-harnesses.md](adapters/other-coding-harnesses.md) |
 | **Tools without skill support** (e.g. Aider, older versions) | Instruction file (`AGENTS.md`, rules file) | — | Ask for it by name | [adapters/other-coding-harnesses.md](adapters/other-coding-harnesses.md#tools-without-skill-support) |
 
 Claude Code documents `.claude/skills/` as its skill directory. If your version does not find the skill in `.agents/skills/`, link it into `.claude/skills/` as well.
 
-Most tools pick the skill automatically when your request matches its description. If the tool does not pick it up, invoke it explicitly or say "Use the hpc-batch-job skill."
+Most tools pick the skill automatically when your request matches its description. If the tool does not pick it up, invoke it explicitly or say "Use the roar-batch-job skill."
 
 ### 5.3 Where to run the harness
 
@@ -216,7 +216,7 @@ The validator needs Python 3.9+ and PyYAML (`python3 -m pip install --user pyyam
 ### 5.5 Example session
 
 ```text
-> /hpc-batch-job  (or $hpc-batch-job, or "use the hpc-batch-job skill")
+> /roar-batch-job  (or $roar-batch-job, or "use the roar-batch-job skill")
   Create a job for `python sweep.py --index N` for N = 0..199 in /scratch/jdoe/sweep.
   Each run takes about 15 minutes on 2 CPUs with 4 GB of memory. Don't submit.
 
@@ -246,7 +246,7 @@ For Open WebUI, LM Studio, AnythingLLM, and similar chat interfaces:
 2. **Attach `references/slurm.md`** in conversations where you write or debug scripts.
 3. **Start each conversation with explicit activation.** Smaller models need it:
    ```text
-   Use the hpc-batch-job skill for this request.
+   Use the roar-batch-job skill for this request.
    Return the structured resource plan (YAML) first, with unknown values as null, and ask me for them.
    Use only accounts, partitions, QoS, and GPU types listed in the site profile.
    Do not submit or cancel jobs.
@@ -258,7 +258,7 @@ For Open WebUI, LM Studio, AnythingLLM, and similar chat interfaces:
 Several harnesses can use a local or institutional model through an OpenAI-compatible endpoint, which Ollama, vLLM, LM Studio, and most gateways provide. OpenCode, Codex, Continue, and Aider are examples. Configure the harness's provider to point at your model server (see the harness's documentation), then install the skill as in [5.1](#51-get-the-skill).
 
 - If the harness supports Agent Skills (see the table in [5.2](#52-tool-reference)), the skill loads just as it does with hosted models.
-- If it does not, use the instruction-file approach in [adapters/other-coding-harnesses.md](adapters/other-coding-harnesses.md#tools-without-skill-support), or pass the files directly (for example, `aider --read .agents/skills/hpc-batch-job/SKILL.md --read .agents/skills/hpc-batch-job/assets/site-profile.yaml`).
+- If it does not, use the instruction-file approach in [adapters/other-coding-harnesses.md](adapters/other-coding-harnesses.md#tools-without-skill-support), or pass the files directly (for example, `aider --read .agents/skills/roar-batch-job/SKILL.md --read .agents/skills/roar-batch-job/assets/site-profile.yaml`).
 - Activate the skill explicitly, and ask for the structured plan before the script.
 - Keep command approval on. Local models are more likely to propose wrong commands.
 
@@ -269,7 +269,7 @@ Several harnesses can use a local or institutional model through an OpenAI-compa
 | Problem | What to do |
 |---|---|
 | The AI says the skill is not configured, or the validator reports `config_error` | You have the generic template, or your unit's profile is incomplete. Get your unit's customized copy (see [1](#1-before-you-start)). |
-| The skill does not activate | Invoke it explicitly (see [5.2](#52-tool-reference)). Check that it is installed: `SKILL.md` must be in a folder named `hpc-batch-job` directly under a skills directory. Restart or reload your tool. |
+| The skill does not activate | Invoke it explicitly (see [5.2](#52-tool-reference)). Check that it is installed: `SKILL.md` must be in a folder named `roar-batch-job` directly under a skills directory. Restart or reload your tool. |
 | The AI suggests a partition, account, or GPU type that is not in your unit's profile | The skill or profile was not loaded, or the model ignored it. Point it at `assets/site-profile.yaml` and ask it to use only listed values. Always validate. |
 | The AI asks many questions | This is intended: it will not guess resources. Include more detail up front (see [3](#have-this-information-ready)). |
 | `ModuleNotFoundError: No module named 'yaml'` | Install PyYAML: `python3 -m pip install --user pyyaml`, or load your center's Python module. |

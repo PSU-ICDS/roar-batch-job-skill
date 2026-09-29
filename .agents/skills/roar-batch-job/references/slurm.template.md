@@ -22,6 +22,7 @@ Slurm installations. Check them against your Slurm version, then fill in the
 | `--mem-per-cpu` | Memory **per allocated CPU** | `memory_gb` with `memory_scope: per_cpu` |
 | `--gres=gpu[:type]:N` | N GPUs **per node** | `gpus_per_node`, `gpu_type` (`gpu_directive: gres`) |
 | `--gpus-per-node=[type:]N` | N GPUs **per node** | `gpus_per_node`, `gpu_type` (`gpu_directive: gpus-per-node`) |
+| `--constraint=A&B` | Run only on nodes with all listed features | `resources.constraint` |
 | `--array=SPEC[%MAX]` | Job array; `%MAX` limits concurrently running tasks | `array` |
 | `--dependency` | Start only after other jobs reach a state | `dependency` |
 | `--chdir` | Working directory; relative output paths resolve against it | `workdir` |

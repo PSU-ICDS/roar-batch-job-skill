@@ -1,0 +1,207 @@
+# Site profile for Roar (Penn State ICDS), for all Roar users.
+#
+# Sources: https://docs.icds.psu.edu (System overview, Compute hardware,
+# Hardware requests, Batch jobs, File storage, Free credits, Paid resources)
+# and scheduler queries on a submit node (submit.hpc.psu.edu).
+# Values marked "verify" come from the user guide and must be confirmed
+# against the scheduler before release (CUSTOMIZING.md step 3).
+#
+#   python3 scripts/validate_profile.py
+#
+# Do not put secrets, tokens, or credentials in this file.
+
+schema_version: 1
+
+unit:
+  name: Roar (ICDS)
+  owner: ICDS Client Support
+  support_contact: icds@psu.edu
+  policy_last_verified: REPLACE_WITH_YYYY-MM-DD      # set when ICDS confirms these values
+
+scheduler:
+  type: slurm
+  version: REPLACE_WITH_SLURM_VERSION                # sbatch --version
+  cluster: REPLACE_WITH_CLUSTER_NAME                 # scontrol show config | grep ClusterName
+
+# Every user has the free "open" account (monthly READ credits). Paid credit
+# accounts are <prefix>_cr_<suffix>; child credit accounts are
+# <prefix>_crch_<suffix>. Reserved allocations are <prefix>_<type>_<suffix>
+# and run only in sla-prio. Users check theirs with `get_balance`.
+accounts:
+  - name: open
+    description: Free monthly READ credits, available to every Roar user (do not roll over)
+    allowed_partitions: [basic, standard, himem]
+  - pattern: "[a-z0-9]+_(cr|crch)_[a-z0-9]+"
+    description: Paid credit account (<prefix>_cr_<suffix>) or child credit account (<prefix>_crch_<suffix>)
+    example: "a credit account such as abc123_cr_default or research_crch_lab1"
+    allowed_partitions: [basic, standard, himem]
+  - pattern: "[a-z0-9]+_(REPLACE_WITH_ALLOCATION_TYPE_CODES)_[a-z0-9]+"
+    description: Reserved (paid) allocation (<prefix>_<type>_<suffix>); runs only in sla-prio
+    example: "a reserved allocation such as abc123_<type>_default"
+    allowed_partitions: [sla-prio]
+default_account: null
+
+# Node classes (verify with `sinfo -o '%P|%f|%c|%m|%G|%D'`): mem_gb_per_node
+# is the RealMemory of the smallest node in the class, in GB, less the memory
+# ICDS reserves for the OS (< 10 GB).
+partitions:
+  - name: basic
+    purpose: "cpu, single node, 4 GB/core, cheapest; no Infiniband"
+    max_walltime: REPLACE_WITH_MAX_WALLTIME
+    max_nodes: 1                     # policy: basic is for single-node jobs (Ethernet only)
+    mem_gb_per_core: 4
+    cost_weight: REPLACE_WITH_BASIC_BILLING_WEIGHT
+    allowed_qos: [normal, debug, express, preempt]   # verify: AllowQos
+    node_classes:
+      - &basic_sapphirerapids
+        name: basic-sapphirerapids
+        features: [basic, sapphirerapids]
+        cpus_per_node: 64
+        mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE    # guide: 256 GB
+        gpus_per_node: 0
+        gpu_types: []
+  - name: standard
+    purpose: "cpu multi-node (Infiniband), 8 GB/core; all GPU nodes"
+    max_walltime: REPLACE_WITH_MAX_WALLTIME
+    max_nodes: REPLACE_WITH_MAX_NODES
+    mem_gb_per_core: 8
+    cost_weight: REPLACE_WITH_STANDARD_BILLING_WEIGHT
+    allowed_qos: [normal, debug, express, preempt]   # verify: AllowQos
+    node_classes:
+      - &std_icelake
+        name: std-icelake
+        features: [standard, icelake]
+        cpus_per_node: 48
+        mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE    # guide: 512 GB
+        gpus_per_node: 0
+        gpu_types: []
+      - &std_genoa
+        name: std-genoa
+        features: [standard, genoa]
+        cpus_per_node: 64
+        mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE    # guide: 384 GB
+        gpus_per_node: 0
+        gpu_types: []
+      - &gpu_a100
+        name: gpu-a100
+        features: [standard, a100, cascadelake]
+        cpus_per_node: 48
+        mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE    # guide: 384 GB
+        gpus_per_node: 2
+        gpu_types: [a100]
+      - &gpu_a40
+        name: gpu-a40
+        features: [standard, a40, icelake]
+        cpus_per_node: 36
+        mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE    # guide: 1024 GB; sinfo example: 500 GB
+        gpus_per_node: 1
+        gpu_types: [a40]
+      - &gpu_v100
+        name: gpu-v100
+        features: [standard, v100, haswell]
+        cpus_per_node: 24
+        mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE    # guide: 512 GB; sinfo example: 256 GB
+        gpus_per_node: 1
+        gpu_types: [v100]
+      - &gpu_v100x4
+        name: gpu-v100x4
+        features: [standard, v100, skylake]
+        cpus_per_node: 28
+        mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE    # guide: 768 GB
+        gpus_per_node: 4
+        gpu_types: [v100]
+      - &gpu_p100
+        name: gpu-p100
+        features: [standard, p100, broadwell]
+        cpus_per_node: 28
+        mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE    # guide: 256 GB
+        gpus_per_node: 1
+        gpu_types: [p100]
+      # MIG slices of A100s (gpu:a100_1g, gpu:a100_3g) are added once verified.
+  - name: himem
+    purpose: "cpu, 20 GB/core, for memory-intensive jobs"
+    max_walltime: REPLACE_WITH_MAX_WALLTIME
+    max_nodes: REPLACE_WITH_MAX_NODES
+    mem_gb_per_core: 20
+    cost_weight: REPLACE_WITH_HIMEM_BILLING_WEIGHT
+    allowed_qos: [normal, debug, express, preempt]   # verify: AllowQos
+    node_classes:
+      - &himem_icelake
+        name: himem-icelake
+        features: [himem, icelake]
+        cpus_per_node: 48
+        mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE    # guide: 1024 GB
+        gpus_per_node: 0
+        gpu_types: []
+  - name: sla-prio
+    purpose: "reserved allocations only; hardware is whatever the allocation includes"
+    max_walltime: REPLACE_WITH_MAX_WALLTIME
+    max_nodes: REPLACE_WITH_MAX_NODES
+    recommend: false                 # chosen by allocation, never by cost
+    allowed_qos: [normal, debug, express, preempt]   # verify: AllowQos
+    # The allocation's terms bound the hardware; the validator can only check
+    # that the request fits some Roar node.
+    node_classes:
+      - *basic_sapphirerapids
+      - *std_icelake
+      - *std_genoa
+      - *gpu_a100
+      - *gpu_a40
+      - *gpu_v100
+      - *gpu_v100x4
+      - *gpu_p100
+      - *himem_icelake
+
+# The scheduler applies a default QoS by partition, so --qos is emitted only
+# when the user chooses one. The interactive QoS is for Portal sessions and is
+# not offered for batch jobs.
+qos:
+  - name: normal
+    description: "default; up to 14 days"
+    max_walltime: "14-00:00:00"
+  - name: debug
+    description: "testing, debugging, compiling; one job per user, up to 4 hours"
+    max_walltime: "04:00:00"
+  - name: express
+    description: "rush jobs; charged at 2x; up to 14 days"
+    max_walltime: "14-00:00:00"
+  - name: preempt
+    description: "20% cheaper; may be preempted after the first 15 minutes; up to 48 hours"
+    max_walltime: "2-00:00:00"
+default_qos: null
+qos_required: false
+
+# ICDS documents --gres=gpu:<type>:<count>.
+gpu_directive: gres
+
+storage:
+  # Home (/storage/home) is for configuration files only and is not listed.
+  allowed_roots:
+    - /storage/work/$USER
+    - /scratch/$USER
+    - /storage/group
+  scratch_root: /scratch/$USER
+
+environment:
+  module_init: null                  # verify: bash -c 'type module' on a submit node
+  module_purge: true                 # ICDS recommends module purge in batch scripts
+  conda_init: REPLACE_WITH_CONDA_INIT  # e.g. module load anaconda; eval "$(conda shell.bash hook)"
+  container_runtime: apptainer
+
+commands:
+  submit: sbatch
+  test_only: sbatch --test-only
+  estimate: job_estimate SCRIPT
+  account_check: get_balance
+  monitor:
+    - squeue -j JOBID
+    - sacct -j JOBID --format=JobID,JobName,State,Elapsed,MaxRSS,ExitCode
+    - seff JOBID
+  cancel: scancel JOBID
+
+policies:
+  max_array_tasks: REPLACE_WITH_MAX_ARRAY_TASKS    # MaxArraySize - 1
+  # Keep false until ICDS has reviewed and tested the skill.
+  allow_submission: false
+  # A generic --gres=gpu:N may be given the most expensive GPU (docs: Hardware requests).
+  allow_any_gpu_type: false

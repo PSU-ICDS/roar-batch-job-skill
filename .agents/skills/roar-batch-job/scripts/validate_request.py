@@ -30,12 +30,17 @@ from hpc_common import (
     ConfigError,
     emit,
     find_placeholders,
+    describe_account,
     is_int,
     is_number,
     load_yaml,
+    match_account,
+    node_classes,
     parse_walltime,
+    partition_gpu_types,
+    partition_max,
 )
-from validate_profile import validate_profile
+from validate_profile import FEATURE_RE, validate_profile
 
 MODES = {"plan", "generate", "validate", "submit", "monitor", "debug"}
 MEMORY_SCOPES = {"per_node", "per_cpu"}
@@ -114,6 +119,156 @@ def count_array_tasks(spec):
     return total
 
 
+def gpu_matches(node_class, gpus, gpu_type):
+    if gpus == 0:
+        return True
+    if node_class.get("gpus_per_node", 0) < gpus:
+        return False
+    return gpu_type in (None, "any") or gpu_type in (node_class.get("gpu_types") or [])
+
+
+def check_fit(partition, facts, allow_any, partitions):
+    """Check a request against the partition's node classes.
+
+    Return (errors, questions, fitting_classes). A request fits when at least
+    one node class has the requested GPUs, features, CPUs, and memory per node.
+    """
+    errors, questions = [], []
+    name = partition["name"]
+    classes = node_classes(partition)
+    gpus, gpu_type, features = facts["gpus"], facts["gpu_type"], facts["features"]
+    cpus, mem = facts["cpus_on_node"], facts["node_mem"]
+
+    if gpus > 0:
+        max_gpus = partition_max(partition, "gpus_per_node")
+        types = partition_gpu_types(partition)
+        if max_gpus == 0:
+            gpu_parts = [n for n, p in partitions.items() if partition_max(p, "gpus_per_node") > 0]
+            errors.append(f"partition {name} has no GPUs; GPU partitions: {', '.join(gpu_parts) or 'none'}")
+        else:
+            if gpus > max_gpus:
+                errors.append(f"{gpus} GPUs per node exceeds the {name} limit of {max_gpus}")
+            if gpu_type is None:
+                options = ", ".join(types + (["any"] if allow_any else []))
+                questions.append({"field": "resources.gpu_type", "question": f"Which GPU type is needed? Options: {options}"})
+            elif gpu_type != "any" and gpu_type not in types:
+                errors.append(f"GPU type {gpu_type!r} is not available on {name}: {', '.join(types) or 'none'}")
+        if errors:
+            # Still report CPU and memory problems, checked against every node class.
+            gpus, gpu_type = 0, None
+
+    if features:
+        known = sorted({f for c in classes for f in c.get("features") or []})
+        if not partition.get("node_classes"):
+            return errors + [f"partition {name} declares no node features, so constraints cannot be checked; "
+                             "add node_classes to the site profile"], questions, []
+        unknown = [f for f in features if f not in known]
+        if unknown:
+            return errors + [f"constraint feature {', '.join(map(repr, unknown))} is not available on {name}: {', '.join(known)}"], questions, []
+
+    eligible = [
+        c for c in classes
+        if gpu_matches(c, gpus, gpu_type) and set(features) <= set(c.get("features") or [])
+    ]
+    if not eligible and errors:
+        return errors, questions, []
+    if not eligible:
+        want = []
+        if gpus:
+            want.append(f"{gpus} {gpu_type if gpu_type not in (None, 'any') else ''} GPU(s) per node".replace("  ", " "))
+        if features:
+            want.append("features " + "&".join(features))
+        per_type = ", ".join(
+            f"{c['name']}: {c.get('gpus_per_node', 0)}x {'/'.join(c.get('gpu_types') or []) or 'no GPU'}"
+            for c in classes if c.get("gpus_per_node")
+        )
+        return [f"no node in {name} has {' and '.join(want)}" + (f" (GPU nodes: {per_type})" if per_type else "")], questions, []
+
+    scope = "" if len(classes) == 1 else " for the node classes that match this request"
+    if cpus is not None:
+        max_cpus = max(c["cpus_per_node"] for c in eligible)
+        if cpus > max_cpus:
+            errors.append(
+                f"{cpus} CPUs per node (ceil(ntasks/nodes) x cpus_per_task) exceeds "
+                f"the {name} limit of {max_cpus}{scope}"
+            )
+    if mem is not None:
+        max_mem = max(c["mem_gb_per_node"] for c in eligible)
+        if mem > max_mem:
+            errors.append(f"{mem:g} GB memory per node exceeds the {name} limit of {max_mem:g} GB{scope}")
+    if errors:
+        return errors, questions, []
+    fitting = [
+        c for c in eligible
+        if (cpus is None or cpus <= c["cpus_per_node"]) and (mem is None or mem <= c["mem_gb_per_node"])
+    ]
+    if not fitting:
+        errors.append(f"no single node class in {name} has both {cpus} CPUs and {mem:g} GB per node")
+    return errors, questions, [] if errors else fitting
+
+
+def billed_cores(partition, facts):
+    """Cores charged per node: memory above the partition's GB-per-core ratio is billed as extra cores."""
+    cpus = facts["cpus_on_node"] or 1
+    ratio = partition.get("mem_gb_per_core")
+    if ratio and facts["node_mem"]:
+        return max(cpus, math.ceil(facts["node_mem"] / ratio))
+    return cpus
+
+
+def partition_cost(partition, facts):
+    return (facts["nodes"] or 1) * billed_cores(partition, facts) * (partition.get("cost_weight") or 1)
+
+
+def fit_notes(partition, facts, fitting):
+    notes = []
+    billed, cpus = billed_cores(partition, facts), facts["cpus_on_node"] or 1
+    if billed > cpus:
+        notes.append(
+            f"{facts['node_mem']:g} GB per node exceeds {partition['mem_gb_per_core']:g} GB per core on "
+            f"{partition['name']}, so the job is billed as {billed} cores per node although it uses {cpus}."
+        )
+    if facts["gpus"] == 0 and all(c.get("gpus_per_node") for c in fitting):
+        notes.append(
+            f"Partition {partition['name']} has GPUs but this job requests none. "
+            "Check site policy for CPU-only jobs on GPU partitions."
+        )
+    return notes
+
+
+def recommend_partitions(profile, facts, account_partitions=None):
+    """Rank the partitions this request fits, cheapest first.
+
+    Cost is nodes x billed cores per node x cost_weight. Partitions with
+    recommend: false, or not allowed for the account, are never recommended.
+    Returns [] until wall time and memory are known.
+    """
+    if facts["walltime_s"] is None or facts["node_mem"] is None or facts["cpus_on_node"] is None:
+        return []
+    ranked = []
+    all_parts = {p["name"]: p for p in profile["partitions"]}
+    for order, p in enumerate(profile["partitions"]):
+        if not p.get("recommend", True):
+            continue
+        if account_partitions is not None and p["name"] not in account_partitions:
+            continue
+        if facts["walltime_s"] > parse_walltime(p["max_walltime"]) or (facts["nodes"] or 1) > p["max_nodes"]:
+            continue
+        if facts["qos"] and facts["qos"] not in p.get("allowed_qos", []):
+            continue
+        errors, _, fitting = check_fit(p, facts, True, all_parts)
+        if errors or not fitting:
+            continue
+        billed = billed_cores(p, facts)
+        reason = f"billed as {billed} core(s) per node"
+        if p.get("mem_gb_per_core"):
+            reason += f" at {p['mem_gb_per_core']:g} GB/core"
+        if p.get("cost_weight"):
+            reason += f", relative cost weight {p['cost_weight']:g}"
+        ranked.append((partition_cost(p, facts), order, {"partition": p["name"], "reason": reason, "cost": partition_cost(p, facts)}))
+    return [r[2] for r in sorted(ranked, key=lambda r: (r[0], r[1]))]
+
+
 def validate_request(request, profile, check_paths=False):
     errors = []
     questions = []
@@ -185,45 +340,29 @@ def validate_request(request, profile, check_paths=False):
             errors.append(f"workdir {workdir} does not exist")
 
     # Account.
-    account_names = [a["name"] for a in profile["accounts"]]
+    accounts = profile["accounts"]
     account = request.get("account")
+    account_entry = None
     if account is None:
         if profile.get("default_account"):
             account = profile["default_account"]
+            account_entry = match_account(account, accounts)
             notes.append(f"Using the site default account {account}.")
         else:
-            ask("account", "Which account should be charged? Options: " + ", ".join(account_names))
-    elif account not in account_names:
-        errors.append(f"account {account!r} is not an allowed account: {', '.join(account_names)}")
-
-    # Partition.
-    partitions = {p["name"]: p for p in profile["partitions"]}
-    part_name = request.get("partition")
-    partition = None
-    if part_name is None:
-        options = ", ".join(f"{n} ({p['purpose']})" for n, p in partitions.items())
-        ask("partition", f"Which partition should this job use? Options: {options}")
-    elif part_name not in partitions:
-        errors.append(f"partition {part_name!r} is not an allowed partition: {', '.join(partitions)}")
+            options = "; ".join(describe_account(a) for a in accounts)
+            ask("account", "Which account should be charged? Options: " + options)
     else:
-        partition = partitions[part_name]
-
-    # QoS.
-    qos_by_name = {q["name"]: q for q in profile["qos"]}
-    qos = request.get("qos")
-    if qos is None:
-        if profile.get("default_qos"):
-            qos = profile["default_qos"]
-            notes.append(f"Using the site default QoS {qos}.")
-        elif qos_by_name:
-            options = partition["allowed_qos"] if partition else list(qos_by_name)
-            ask("qos", "Which QoS should this job use? Options: " + ", ".join(options))
-    if qos is not None:
-        if qos not in qos_by_name:
-            errors.append(f"qos {qos!r} is not a listed QoS")
-            qos = None
-        elif partition and qos not in partition["allowed_qos"]:
-            errors.append(f"qos {qos!r} is not allowed on partition {part_name}: {', '.join(partition['allowed_qos'])}")
+        account_entry = match_account(account, accounts)
+        if account_entry is None:
+            options = "; ".join(describe_account(a) for a in accounts)
+            errors.append(f"account {account!r} is not an allowed account: {options}")
+        elif account_entry.get("pattern"):
+            check_cmd = profile["commands"].get("account_check")
+            notes.append(
+                f"Account {account} matches: {account_entry['description']}. The validator checks the name format only;"
+                + (f" confirm you may charge it with `{check_cmd}`." if check_cmd else " confirm you may charge it.")
+            )
+    account_partitions = (account_entry or {}).get("allowed_partitions")
 
     # Resources.
     res = request.get("resources")
@@ -245,13 +384,12 @@ def validate_request(request, profile, check_paths=False):
     cpus_per_task = positive_int("cpus_per_task", 1)
     if nodes and ntasks and ntasks < nodes:
         errors.append("resources.ntasks must be at least resources.nodes")
+    cpus_on_node = math.ceil(ntasks / nodes) * cpus_per_task if nodes and ntasks and cpus_per_task else None
 
     walltime = res.get("walltime")
     walltime_s = None
-    if walltime is None:
-        limit = f" The partition limit is {partition['max_walltime']}." if partition else ""
-        ask("resources.walltime", f"What is the expected wall time (HH:MM:SS or D-HH:MM:SS)?{limit}")
-    else:
+    walltime_question = len(questions)
+    if walltime is not None:
         try:
             walltime_s = parse_walltime(walltime)
         except ValueError as exc:
@@ -269,6 +407,9 @@ def validate_request(request, profile, check_paths=False):
     elif scope not in MEMORY_SCOPES:
         errors.append("resources.memory_scope must be per_node or per_cpu")
         scope = None
+    node_mem = None
+    if memory_gb is not None and scope is not None:
+        node_mem = memory_gb if scope == "per_node" else (memory_gb * cpus_on_node if cpus_on_node else None)
 
     gpus = res.get("gpus_per_node")
     if gpus is None:
@@ -279,6 +420,80 @@ def validate_request(request, profile, check_paths=False):
     gpu_type = res.get("gpu_type")
     if gpus == 0 and gpu_type is not None:
         errors.append("resources.gpu_type is set but resources.gpus_per_node is 0")
+    allow_any = profile["policies"].get("allow_any_gpu_type", True)
+    if gpu_type == "any" and not allow_any:
+        errors.append("resources.gpu_type 'any' is not allowed at this site; name a GPU type (untyped requests may get the most expensive GPU)")
+
+    features = res.get("constraint")
+    if features is not None:
+        if isinstance(features, str):
+            features = [features]
+        if not isinstance(features, list) or not features or not all(isinstance(f, str) and FEATURE_RE.match(f) for f in features):
+            errors.append("resources.constraint must be a list of node feature names, e.g. [cascadelake]")
+            features = None
+    features = features or []
+
+    facts = {
+        "nodes": nodes, "cpus_on_node": cpus_on_node, "node_mem": node_mem,
+        "gpus": gpus, "gpu_type": gpu_type, "features": features,
+        "walltime_s": walltime_s, "qos": request.get("qos"),
+    }
+
+    # Partition.
+    partitions = {p["name"]: p for p in profile["partitions"]}
+    part_name = request.get("partition")
+    partition = None
+    recommendation = []
+    if part_name is None:
+        recommendation = recommend_partitions(profile, facts, account_partitions)
+        choices = [n for n in partitions if account_partitions is None or n in account_partitions]
+        options = ", ".join(f"{n} ({partitions[n]['purpose']})" for n in choices)
+        hint = ""
+        if recommendation:
+            hint = f" Recommended: {recommendation[0]['partition']} ({recommendation[0]['reason']})."
+        elif any(v is None for v in (walltime_s, node_mem)):
+            hint = " A recommendation is possible once wall time and memory are known."
+        else:
+            hint = " No partition fits this request as described; reduce the resources or ask support."
+        questions.insert(walltime_question, {
+            "field": "partition",
+            "question": f"Which partition should this job use?{hint} Options: {options}",
+        })
+        walltime_question += 1
+    elif part_name not in partitions:
+        errors.append(f"partition {part_name!r} is not an allowed partition: {', '.join(partitions)}")
+    else:
+        partition = partitions[part_name]
+        if account_partitions is not None and part_name not in account_partitions:
+            errors.append(f"account {account} may only use partitions: {', '.join(account_partitions)}")
+    if walltime is None:
+        limit = f" The partition limit is {partition['max_walltime']}." if partition else ""
+        questions.insert(walltime_question, {
+            "field": "resources.walltime",
+            "question": f"What is the expected wall time (HH:MM:SS or D-HH:MM:SS)?{limit}",
+        })
+
+    # QoS.
+    qos_by_name = {q["name"]: q for q in profile["qos"]}
+    qos = request.get("qos")
+    if qos is None:
+        if profile.get("default_qos"):
+            qos = profile["default_qos"]
+            notes.append(f"Using the site default QoS {qos}.")
+        elif qos_by_name and profile.get("qos_required", True):
+            names = partition["allowed_qos"] if partition else list(qos_by_name)
+            options = ", ".join(
+                f"{n} ({qos_by_name[n]['description']})" if qos_by_name[n].get("description") else n for n in names
+            )
+            ask("qos", "Which QoS should this job use? Options: " + options)
+        elif qos_by_name:
+            notes.append("No QoS requested; the scheduler applies the partition's default QoS.")
+    if qos is not None:
+        if qos not in qos_by_name:
+            errors.append(f"qos {qos!r} is not a listed QoS")
+            qos = None
+        elif partition and qos not in partition["allowed_qos"]:
+            errors.append(f"qos {qos!r} is not allowed on partition {part_name}: {', '.join(partition['allowed_qos'])}")
 
     if partition:
         if walltime_s is not None and walltime_s > parse_walltime(partition["max_walltime"]):
@@ -288,33 +503,22 @@ def validate_request(request, profile, check_paths=False):
                 errors.append(f"wall time {walltime} exceeds the {qos} QoS limit of {qos_by_name[qos]['max_walltime']}")
         if nodes and nodes > partition["max_nodes"]:
             errors.append(f"{nodes} nodes exceeds the {part_name} limit of {partition['max_nodes']}")
-        cpus_on_node = None
-        if nodes and ntasks and cpus_per_task:
-            cpus_on_node = math.ceil(ntasks / nodes) * cpus_per_task
-            if cpus_on_node > partition["cpus_per_node"]:
-                errors.append(
-                    f"{cpus_on_node} CPUs per node (ceil(ntasks/nodes) x cpus_per_task) exceeds "
-                    f"the {part_name} limit of {partition['cpus_per_node']}"
+        fit_errors, fit_questions, fitting = check_fit(partition, facts, allow_any, partitions)
+        errors += fit_errors
+        questions += fit_questions
+        if fitting:
+            notes += fit_notes(partition, facts, fitting)
+            if len(node_classes(partition)) > 1:
+                notes.append(f"Node classes in {part_name} that fit this job: {', '.join(c['name'] for c in fitting)}.")
+            better = [
+                r for r in recommend_partitions(profile, facts, account_partitions)
+                if r["partition"] != part_name and r["cost"] < partition_cost(partition, facts)
+            ]
+            if better:
+                notes.append(
+                    f"{better[0]['partition']} may cost less for this request ({better[0]['reason']}). "
+                    "Offer it to the user; do not switch without asking."
                 )
-        if memory_gb is not None and scope is not None:
-            node_mem = memory_gb if scope == "per_node" else (memory_gb * cpus_on_node if cpus_on_node else None)
-            if node_mem is not None and node_mem > partition["mem_gb_per_node"]:
-                errors.append(
-                    f"{node_mem:g} GB memory per node exceeds the {part_name} limit of {partition['mem_gb_per_node']:g} GB"
-                )
-        if gpus > 0:
-            if partition["gpus_per_node"] == 0:
-                gpu_parts = [n for n, p in partitions.items() if p["gpus_per_node"] > 0]
-                errors.append(f"partition {part_name} has no GPUs; GPU partitions: {', '.join(gpu_parts) or 'none'}")
-            elif gpus > partition["gpus_per_node"]:
-                errors.append(f"{gpus} GPUs per node exceeds the {part_name} limit of {partition['gpus_per_node']}")
-            if gpu_type is None:
-                options = ", ".join(partition["gpu_types"] + ["any"])
-                ask("resources.gpu_type", f"Which GPU type is needed? Options: {options}")
-            elif gpu_type != "any" and gpu_type not in partition["gpu_types"]:
-                errors.append(f"GPU type {gpu_type!r} is not available on {part_name}: {', '.join(partition['gpu_types']) or 'none'}")
-        elif partition["gpus_per_node"] > 0:
-            notes.append(f"Partition {part_name} has GPUs but this job requests none. Check site policy for CPU-only jobs on GPU partitions.")
 
     # Job array.
     array = request.get("array")
@@ -407,7 +611,8 @@ def validate_request(request, profile, check_paths=False):
         "questions": questions,
         "notes": notes,
         "prepare": prepare,
-        "resolved": {"account": account, "partition": part_name, "qos": qos, "mode": mode},
+        "resolved": {"account": account, "partition": part_name, "qos": qos, "constraint": features, "mode": mode},
+        "recommendation": recommendation,
     }
 
 

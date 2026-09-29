@@ -147,6 +147,23 @@ Change these only if your center wraps Slurm commands, for example with a site `
 - `max_array_tasks`: see step 3.
 - `allow_submission`: leave this `false` for now (see step 12).
 
+### Optional fields for more complex sites
+
+All of these fields are optional. Leaving them out keeps the simple behavior described above.
+
+| Field | Use it when |
+|---|---|
+| `accounts[].pattern` (+ `description`, `example`) | Account names follow a convention you can't list, such as per-user accounts. Only the format is checked, so set `commands.account_check` so users can confirm membership. |
+| `accounts[].allowed_partitions` | Some accounts may only use certain partitions, such as allocation-only partitions. |
+| `partitions[].node_classes` | A partition mixes node types, for example different core counts or GPU nodes with different GPU counts. List one class per node type, with its `features` from `sinfo -o '%P\|%f\|%c\|%m\|%G\|%D'`. Don't also set the partition-level hardware fields. Constraints (`--constraint`) are allowed only on partitions with classes. |
+| `partitions[].mem_gb_per_core`, `cost_weight` | Your site bills memory above a per-core ratio as extra cores, or partitions cost different amounts. The validator then recommends the cheapest partition that fits, and the user confirms. `cost_weight` is usually the partition's CPU billing weight (`scontrol show partition` → `TRESBillingWeights`). |
+| `partitions[].recommend: false` | A partition is never the right default suggestion, such as one for reserved allocations. |
+| `qos_required: false`, `qos[].description` | The scheduler applies a default QoS per partition. `--qos` is then emitted only when the user picks one. |
+| `policies.allow_any_gpu_type: false` | Untyped GPU requests are discouraged, for example because they may get the most expensive GPU. |
+| `commands.estimate`, `commands.account_check` | Your site has a cost-estimate tool (`SCRIPT` is substituted) or an account-listing command. |
+
+`tests/fixtures/example-hetero-profile.yaml` shows all of them with fake values.
+
 ### A filled-in example
 
 This example uses fake values; take yours from step 3:

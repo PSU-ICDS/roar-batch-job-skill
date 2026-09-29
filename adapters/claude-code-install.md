@@ -1,27 +1,27 @@
 # Claude Code adapter
 
-Claude Code loads project skills from `.claude/skills/<name>/SKILL.md` and personal skills from `~/.claude/skills/<name>/SKILL.md`. The source of truth stays in `.agents/skills/hpc-batch-job/`. Link it into place rather than maintaining a second copy.
+Claude Code loads project skills from `.claude/skills/<name>/SKILL.md` and personal skills from `~/.claude/skills/<name>/SKILL.md`. The source of truth stays in `.agents/skills/roar-batch-job/`. Link it into place rather than maintaining a second copy.
 
 ## Project install (shared with collaborators)
 
 ```bash
 mkdir -p .claude/skills
-ln -s ../../.agents/skills/hpc-batch-job .claude/skills/hpc-batch-job
+ln -s ../../.agents/skills/roar-batch-job .claude/skills/roar-batch-job
 ```
 
-If your platform or Git settings do not handle symlinks, copy the directory during installation instead (`cp -a .agents/skills/hpc-batch-job .claude/skills/`). Regenerate the copy on every release, and never edit it by hand.
+If your platform or Git settings do not handle symlinks, copy the directory during installation instead (`cp -a .agents/skills/roar-batch-job .claude/skills/`). Regenerate the copy on every release, and never edit it by hand.
 
 ## Personal install
 
 ```bash
 mkdir -p ~/.claude/skills
-ln -s "$PWD/.agents/skills/hpc-batch-job" ~/.claude/skills/hpc-batch-job
+ln -s "$PWD/.agents/skills/roar-batch-job" ~/.claude/skills/roar-batch-job
 ```
 
 ## Use
 
 ```text
-/hpc-batch-job
+/roar-batch-job
 
 Create a Slurm script for my GPU training command. Read the site profile first, identify missing resource information, and do not submit the job.
 ```
@@ -32,7 +32,7 @@ Claude Code supports extra frontmatter fields that other tools may reject. To ke
 
 ```yaml
 ---
-name: hpc-batch-job
+name: roar-batch-job
 description: Create and validate local HPC batch scripts; use for scheduler requests and job debugging.
 disable-model-invocation: true
 ---
@@ -46,8 +46,8 @@ Add permission rules so that submission and cancellation always prompt, even if 
 {
   "permissions": {
     "allow": [
-      "Bash(python3 .agents/skills/hpc-batch-job/scripts/validate_request.py:*)",
-      "Bash(python3 .agents/skills/hpc-batch-job/scripts/render_slurm.py:*)"
+      "Bash(python3 .agents/skills/roar-batch-job/scripts/validate_request.py:*)",
+      "Bash(python3 .agents/skills/roar-batch-job/scripts/render_slurm.py:*)"
     ],
     "ask": ["Bash(sbatch:*)", "Bash(scancel:*)"]
   }

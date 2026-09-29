@@ -10,3 +10,6 @@ venv/
 !tests/unit/expected/*.sbatch
 logs/
 *.zip
+
+# Output of tools/roar-facts.sh (may contain internal cluster details)
+roar-facts.txt

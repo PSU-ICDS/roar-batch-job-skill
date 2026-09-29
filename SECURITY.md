@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Report security issues privately to **REPLACE_WITH_SECURITY_CONTACT**. Do not open a public issue. Include the affected file, a description of the impact, and, if possible, a minimal reproduction. Do not include a working exploit.
+Report security issues privately to **icds@psu.edu** (ICDS Client Support; mark the subject "Security: roar-batch-job skill"). Do not open a public issue. Include the affected file, a description of the impact, and, if possible, a minimal reproduction. Do not include a working exploit.
 
 ## Scope
 

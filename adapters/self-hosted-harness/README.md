@@ -25,7 +25,7 @@ Self-hosted models (vLLM, TGI, Ollama, or an internal model gateway) do not disc
 
 ```bash
 python3 adapters/self-hosted-harness/loader.py list
-python3 adapters/self-hosted-harness/loader.py context hpc-batch-job --reference references/request-schema.md
+python3 adapters/self-hosted-harness/loader.py context roar-batch-job --reference references/request-schema.md
 python3 adapters/self-hosted-harness/loader.py check-command "sbatch --test-only job.sbatch"   # read-only
 python3 adapters/self-hosted-harness/loader.py check-command "sbatch job.sbatch"               # requires approval
 ```
@@ -33,7 +33,7 @@ python3 adapters/self-hosted-harness/loader.py check-command "sbatch job.sbatch"
 ## Explicit activation prompt for smaller models
 
 ```text
-Use the hpc-batch-job skill for this request.
+Use the roar-batch-job skill for this request.
 Load only the Slurm reference and the site profile.
 Return a structured resource plan (references/request-schema.md) before writing a script.
 Do not submit or cancel jobs.

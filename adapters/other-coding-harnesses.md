@@ -6,7 +6,7 @@ These tools support the Agent Skills `SKILL.md` format and read `.agents/skills/
 
 - **Project:** `.agents/skills/`, `.github/skills/`, or `.claude/skills/`
 - **Personal:** `~/.agents/skills/` or `~/.copilot/skills/`
-- **Invoke:** type `/` in chat and choose `hpc-batch-job`, or ask naturally.
+- **Invoke:** type `/` in chat and choose `roar-batch-job`, or ask naturally.
 - **Manual-only:** Copilot honors `disable-model-invocation: true` in the frontmatter. Add it to an installed copy, not the portable source.
 - **Docs:** [About agent skills](https://docs.github.com/en/copilot/concepts/agents/about-agent-skills), [Use Agent Skills in VS Code](https://code.visualstudio.com/docs/agent-customization/agent-skills)
 
@@ -30,10 +30,10 @@ These tools support the Agent Skills `SKILL.md` format and read `.agents/skills/
 ```bash
 # project
 mkdir -p .agents/skills
-ln -s /path/to/unit-skill-repo/.agents/skills/hpc-batch-job .agents/skills/hpc-batch-job
+ln -s /path/to/unit-skill-repo/.agents/skills/roar-batch-job .agents/skills/roar-batch-job
 # personal
 mkdir -p ~/.agents/skills
-ln -s /path/to/unit-skill-repo/.agents/skills/hpc-batch-job ~/.agents/skills/hpc-batch-job
+ln -s /path/to/unit-skill-repo/.agents/skills/roar-batch-job ~/.agents/skills/roar-batch-job
 ```
 
 ## Tools without skill support
@@ -44,8 +44,8 @@ For harnesses that do not load `SKILL.md` automatically (for example, Aider, or 
 ## HPC batch jobs
 
 For any request to write, validate, submit, monitor, or debug a cluster batch job,
-read and follow `.agents/skills/hpc-batch-job/SKILL.md` before answering.
-Resolve paths in that file relative to `.agents/skills/hpc-batch-job/`.
+read and follow `.agents/skills/roar-batch-job/SKILL.md` before answering.
+Resolve paths in that file relative to `.agents/skills/roar-batch-job/`.
 Read `assets/site-profile.yaml` there before choosing any account, partition, QoS, GPU type, or limit.
 Never run `sbatch`, `scancel`, or delete files without my explicit confirmation of the exact command.
 ```
@@ -53,9 +53,9 @@ Never run `sbatch`, `scancel`, or delete files without my explicit confirmation 
 Alternatively, load the files directly for a session. For example, with Aider:
 
 ```bash
-aider --read .agents/skills/hpc-batch-job/SKILL.md \
-      --read .agents/skills/hpc-batch-job/assets/site-profile.yaml \
-      --read .agents/skills/hpc-batch-job/references/request-schema.md
+aider --read .agents/skills/roar-batch-job/SKILL.md \
+      --read .agents/skills/roar-batch-job/assets/site-profile.yaml \
+      --read .agents/skills/roar-batch-job/references/request-schema.md
 ```
 
 ## Approvals (all tools)

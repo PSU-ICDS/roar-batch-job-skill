@@ -1,0 +1,13 @@
+roar-batch-job skill
+Copyright 2026 Penn State ICDS (Institute for Computational and Data Sciences)
+
+This product includes software developed by Penn State ICDS for users of the
+Roar research computing cluster (https://docs.icds.psu.edu).
+
+Licensed under the Apache License, Version 2.0 (see LICENSE). If you use or
+adapt this skill, retain this NOTICE file and acknowledge Penn State ICDS as
+its original author in your copy's documentation.
+
+This skill is provided "AS IS", without warranties or conditions of any kind.
+Penn State ICDS accepts no liability for any use of this skill or of the job
+scripts it generates. Review every generated script before submitting it.

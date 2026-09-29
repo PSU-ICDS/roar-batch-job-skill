@@ -8,7 +8,7 @@ If the chatbot supports custom skills (for example, Claude's hosted products), z
 
 ```bash
 cd .agents/skills
-zip -r hpc-batch-job.zip hpc-batch-job -x '*/__pycache__/*'
+zip -r roar-batch-job.zip roar-batch-job -x '*/__pycache__/*'
 ```
 
 Upload only a customized copy. The generic template has no site profile, so it will refuse to produce ready scripts.
@@ -34,7 +34,7 @@ Do not paste the whole site manual into every conversation. Attach only what thi
 For Open WebUI, LM Studio, AnythingLLM, and similar tools on top of Ollama, vLLM, or a model gateway, save a reusable assistant or preset. Put the contents of `SKILL.md`, `assets/site-profile.yaml`, and `references/request-schema.md` in its system prompt. Pasting is more reliable than document retrieval, which may return fragments. Use a context window of at least 16k tokens, and start conversations with explicit activation:
 
 ```text
-Use the hpc-batch-job skill for this request.
+Use the roar-batch-job skill for this request.
 Return the structured resource plan (YAML) first, with unknown values as null, and ask me for them.
 Use only accounts, partitions, QoS, and GPU types listed in the site profile.
 Do not submit or cancel jobs.

@@ -32,6 +32,7 @@ SCRIPTS = SKILL / "scripts"
 CASES = ROOT / "tests" / "cases"
 EXPECTED = ROOT / "tests" / "expected"
 PROFILE = ROOT / "tests" / "fixtures" / "example-profile.yaml"
+HETERO_PROFILE = ROOT / "tests" / "fixtures" / "example-hetero-profile.yaml"
 TEMPLATE_PROFILE = SKILL / "assets" / "site-profile.template.yaml"
 UNIT_PROFILE = SKILL / "assets" / "site-profile.yaml"
 UNIT_CASES = ROOT / "tests" / "unit" / "cases"
@@ -148,6 +149,132 @@ for _cls, _cases, _expected, _profile in (
 ):
     for _path in sorted(_cases.glob("*.yaml")):
         setattr(_cls, "test_" + _path.stem.replace("-", "_"), make_case_test(_path, _expected, _profile))
+
+
+class OptionalFeatureTests(unittest.TestCase):
+    """Account patterns, node classes, constraints, billing ratios, and optional QoS."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.profile = load(HETERO_PROFILE)
+
+    def request(self, **overrides):
+        req = {
+            "schema_version": 1,
+            "job_name": "t",
+            "command": "python run.py",
+            "workdir": "/example/work/jdoe/run",
+            "account": "example-free",
+            "partition": "large",
+            "resources": {"nodes": 1, "ntasks": 1, "cpus_per_task": 4, "memory_gb": 16,
+                          "memory_scope": "per_node", "walltime": "01:00:00"},
+            "output": {"stdout": "logs/%x-%j.out", "stderr": "logs/%x-%j.err"},
+        }
+        res = overrides.pop("resources", {})
+        req["resources"].update(res)
+        req.update(overrides)
+        return req
+
+    def check(self, req):
+        return validate_request(req, self.profile)
+
+    def test_fixture_is_valid(self):
+        self.assertEqual(validate_profile(self.profile), [])
+
+    def test_account_pattern_matches_and_notes_verification(self):
+        report = self.check(self.request(account="abc123_cr_default"))
+        self.assertEqual(report["status"], "ready", report)
+        self.assertTrue(any("example_accounts" in n for n in report["notes"]))
+
+    def test_account_pattern_rejects_other_names(self):
+        report = self.check(self.request(account="Robert'); DROP"))
+        self.assertIn("is not an allowed account", " ".join(report["errors"]))
+
+    def test_account_allowed_partitions(self):
+        report = self.check(self.request(account="abc123_sc_default"))
+        self.assertIn("may only use partitions: reserved", " ".join(report["errors"]))
+        report = self.check(self.request(account="abc123_sc_default", partition="reserved"))
+        self.assertEqual(report["status"], "ready", report)
+
+    def test_qos_optional(self):
+        report = self.check(self.request())
+        self.assertNotIn("qos", {q["field"] for q in report["questions"]})
+        script = render(self.request(), self.profile, report["resolved"])
+        self.assertNotIn("--qos", script)
+
+    def test_gpu_count_checked_per_type(self):
+        report = self.check(self.request(resources={"gpus_per_node": 2, "gpu_type": "bigfake"}))
+        self.assertEqual(report["status"], "ready", report)
+        report = self.check(self.request(resources={"gpus_per_node": 3, "gpu_type": "bigfake"}))
+        self.assertIn("no node in large has 3 bigfake GPU(s)", " ".join(report["errors"]))
+        report = self.check(self.request(resources={"gpus_per_node": 4, "gpu_type": "smallfake"}))
+        self.assertEqual(report["status"], "ready", report)
+
+    def test_gpu_node_limits_apply_to_matching_class(self):
+        # 32 CPUs fits large CPU nodes but not the 24-core smallfake GPU nodes.
+        report = self.check(self.request(resources={"cpus_per_task": 32, "gpus_per_node": 1, "gpu_type": "smallfake"}))
+        self.assertIn("exceeds the large limit of 24 for the node classes", " ".join(report["errors"]))
+
+    def test_any_gpu_type_can_be_disallowed(self):
+        report = self.check(self.request(resources={"gpus_per_node": 1, "gpu_type": "any"}))
+        self.assertIn("'any' is not allowed", " ".join(report["errors"]))
+        report = self.check(self.request(resources={"gpus_per_node": 1}))
+        question = next(q for q in report["questions"] if q["field"] == "resources.gpu_type")
+        self.assertNotIn("any", question["question"])
+
+    def test_constraint_validated_and_rendered(self):
+        req = self.request(resources={"constraint": ["newcpu"], "cpus_per_task": 64})
+        report = self.check(req)
+        self.assertEqual(report["status"], "ready", report)
+        self.assertIn("#SBATCH --constraint=newcpu", render(req, self.profile, report["resolved"]))
+        report = self.check(self.request(resources={"constraint": ["oldcpu"], "cpus_per_task": 64}))
+        self.assertIn("exceeds the large limit of 40", " ".join(report["errors"]))
+        report = self.check(self.request(resources={"constraint": ["nosuch"]}))
+        self.assertIn("constraint feature 'nosuch' is not available", " ".join(report["errors"]))
+        report = self.check(self.request(partition="small", resources={"constraint": ["newcpu"]}))
+        self.assertIn("declares no node features", " ".join(report["errors"]))
+
+    def test_cpu_and_memory_must_fit_one_class(self):
+        # 64 CPUs only on cpu-new (500 GB); 450 GB fits cpu-new; 64 CPUs + 450 GB is fine.
+        report = self.check(self.request(resources={"cpus_per_task": 64, "memory_gb": 450}))
+        self.assertEqual(report["status"], "ready", report)
+        # 48 CPUs fits cpu-new or gpu-big; 600 GB fits none.
+        report = self.check(self.request(resources={"cpus_per_task": 48, "memory_gb": 600}))
+        self.assertIn("exceeds the large limit of 500 GB", " ".join(report["errors"]))
+
+    def test_recommends_cheapest_fitting_partition(self):
+        cases = [
+            ({"cpus_per_task": 4, "memory_gb": 16}, "small"),     # fits the 4 GB/core ratio
+            ({"cpus_per_task": 4, "memory_gb": 128}, "fat"),      # 32x1 vs 16x2 vs 7x2.5
+            ({"nodes": 2, "ntasks": 2, "memory_gb": 16}, "large"),  # small is single-node
+            ({"gpus_per_node": 1, "gpu_type": "bigfake"}, "large"),
+        ]
+        for res, expected in cases:
+            report = self.check(self.request(partition=None, resources=res))
+            self.assertEqual(report["recommendation"][0]["partition"], expected, (res, report["recommendation"]))
+            question = next(q for q in report["questions"] if q["field"] == "partition")
+            self.assertIn(f"Recommended: {expected}", question["question"])
+
+    def test_recommendation_never_picks_restricted_partition(self):
+        report = self.check(self.request(partition=None))
+        self.assertNotIn("reserved", [r["partition"] for r in report["recommendation"]])
+
+    def test_recommendation_respects_account_partitions(self):
+        report = self.check(self.request(partition=None, account="abc123_sc_default"))
+        self.assertEqual(report["recommendation"], [])
+        question = next(q for q in report["questions"] if q["field"] == "partition")
+        self.assertIn("Options: reserved", question["question"])
+
+    def test_chosen_partition_gets_billing_and_cheaper_notes(self):
+        report = self.check(self.request(partition="small", resources={"memory_gb": 100}))
+        notes = " ".join(report["notes"])
+        self.assertIn("billed as 25 cores", notes)
+        self.assertIn("fat may cost less", notes)
+
+    def test_partition_level_hardware_rejected_with_node_classes(self):
+        profile = load(HETERO_PROFILE)
+        profile["partitions"][1]["cpus_per_node"] = 64
+        self.assertIn("must not be set when node_classes is used", " ".join(validate_profile(profile)))
 
 
 class RenderCliTests(unittest.TestCase):

@@ -14,26 +14,26 @@ Codex (CLI and IDE extension) reads Agent Skills from `.agents/skills/`, which i
 - **Your own project:**
   ```bash
   mkdir -p .agents/skills
-  ln -s /path/to/unit-skill-repo/.agents/skills/hpc-batch-job .agents/skills/hpc-batch-job
+  ln -s /path/to/unit-skill-repo/.agents/skills/roar-batch-job .agents/skills/roar-batch-job
   ```
 - **All your projects:**
   ```bash
   mkdir -p ~/.agents/skills
-  ln -s /path/to/unit-skill-repo/.agents/skills/hpc-batch-job ~/.agents/skills/hpc-batch-job
+  ln -s /path/to/unit-skill-repo/.agents/skills/roar-batch-job ~/.agents/skills/roar-batch-job
   ```
-- **Everyone on a shared system (administrators):** install a released copy under `/etc/codex/skills/hpc-batch-job/`.
+- **Everyone on a shared system (administrators):** install a released copy under `/etc/codex/skills/roar-batch-job/`.
 
 ## Use
 
-Codex can select the skill automatically from its description. To invoke it explicitly, mention it with `$hpc-batch-job`, or pick it from the `/skills` menu:
+Codex can select the skill automatically from its description. To invoke it explicitly, mention it with `$roar-batch-job`, or pick it from the `/skills` menu:
 
 ```text
-$hpc-batch-job Write a Slurm script for `python train.py` on one GPU for 4 hours. Don't submit it.
+$roar-batch-job Write a Slurm script for `python train.py` on one GPU for 4 hours. Don't submit it.
 ```
 
 ## Optional: manual invocation only
 
-Codex supports an optional `agents/openai.yaml` file inside the skill directory. To require explicit `$hpc-batch-job` invocation, add it in your installed copy (not the portable source, to keep the core model-neutral):
+Codex supports an optional `agents/openai.yaml` file inside the skill directory. To require explicit `$roar-batch-job` invocation, add it in your installed copy (not the portable source, to keep the core model-neutral):
 
 ```yaml
 policy:
@@ -46,4 +46,4 @@ Keep Codex's approval settings so that it asks before running commands, and do n
 
 ## Self-hosted models
 
-Codex can use other model providers, including local OpenAI-compatible servers. The skill works the same way. For small models, invoke it explicitly with `$hpc-batch-job` and ask for the structured plan first.
+Codex can use other model providers, including local OpenAI-compatible servers. The skill works the same way. For small models, invoke it explicitly with `$roar-batch-job` and ask for the structured plan first.
