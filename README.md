@@ -45,7 +45,7 @@ adapters/                            install notes: chatbots, Claude Code, Codex
 
 ## Requirements
 
-- Python 3.9+ and PyYAML (`python3 -m pip install pyyaml`)
+- Python 3.6+ and PyYAML. On a Roar submit node both are already present (`python3` is 3.6.8 with PyYAML 3.12), so the validators run with no setup. For a newer interpreter, `module load python/3.12.12`.
 - Bash, for syntax-checking rendered scripts in tests
 - Slurm tools only on the cluster, for optional `sbatch --test-only` checks
 

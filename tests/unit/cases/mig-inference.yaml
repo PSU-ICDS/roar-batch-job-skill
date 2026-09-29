@@ -1,0 +1,22 @@
+# A small inference job on an A100 MIG slice: the cheapest Ampere option.
+# Guards the a100_1g node class added after the 2026-09-29 fact collection.
+# Expected result: tests/unit/expected/mig-inference.expect.yaml
+schema_version: 1
+mode: generate
+job_name: mig-inference
+command: python infer.py --batch 8
+workdir: /storage/work/exampleuser/inference
+account: open
+partition: standard
+resources:
+  nodes: 1
+  ntasks: 1
+  cpus_per_task: 4
+  memory_gb: 32
+  memory_scope: per_node
+  gpus_per_node: 1
+  gpu_type: a100_1g
+  walltime: "02:00:00"
+output:
+  stdout: logs/%x-%j.out
+  stderr: logs/%x-%j.err

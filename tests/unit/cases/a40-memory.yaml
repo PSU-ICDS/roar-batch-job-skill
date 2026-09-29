@@ -1,0 +1,22 @@
+# A40 nodes really have 493 GB, not the 1024 GB the user guide claims.
+# A 700 GB request must therefore be refused. Guards the F6 correction.
+# Expected result: tests/unit/expected/a40-memory.expect.yaml
+schema_version: 1
+mode: generate
+job_name: a40-bigmem
+command: python train.py
+workdir: /storage/work/exampleuser/train
+account: open
+partition: standard
+resources:
+  nodes: 1
+  ntasks: 1
+  cpus_per_task: 8
+  memory_gb: 700
+  memory_scope: per_node
+  gpus_per_node: 1
+  gpu_type: a40
+  walltime: "04:00:00"
+output:
+  stdout: logs/%x-%j.out
+  stderr: logs/%x-%j.err

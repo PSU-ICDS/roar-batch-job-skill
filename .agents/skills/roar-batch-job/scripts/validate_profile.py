@@ -59,7 +59,8 @@ def validate_profile(profile):
     v = unit.get("policy_last_verified")
     if isinstance(v, str) and not is_placeholder(v):
         try:
-            datetime.date.fromisoformat(v)
+            # strptime, not date.fromisoformat: Roar submit nodes ship Python 3.6.
+            datetime.datetime.strptime(v, "%Y-%m-%d")
         except ValueError:
             errors.append("unit.policy_last_verified must be a YYYY-MM-DD date")
     else:

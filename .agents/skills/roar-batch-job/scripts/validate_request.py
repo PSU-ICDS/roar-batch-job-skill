@@ -119,6 +119,15 @@ def count_array_tasks(spec):
     return total
 
 
+def no_qos_note(part_name):
+    """Wording for a partition whose allowed_qos is empty.
+
+    An empty list means the site never sends --qos for that partition; the
+    scheduler picks one from the job's association.
+    """
+    return f"Partition {part_name} takes no --qos; the scheduler assigns one. None will be emitted."
+
+
 def gpu_matches(node_class, gpus, gpu_type):
     if gpus == 0:
         return True
@@ -482,15 +491,28 @@ def validate_request(request, profile, check_paths=False):
             notes.append(f"Using the site default QoS {qos}.")
         elif qos_by_name and profile.get("qos_required", True):
             names = partition["allowed_qos"] if partition else list(qos_by_name)
-            options = ", ".join(
-                f"{n} ({qos_by_name[n]['description']})" if qos_by_name[n].get("description") else n for n in names
-            )
-            ask("qos", "Which QoS should this job use? Options: " + options)
+            if partition and not names:
+                # An empty allowed_qos means the partition takes no explicit
+                # QoS at all, so there is nothing to ask about.
+                notes.append(no_qos_note(part_name))
+            else:
+                options = ", ".join(
+                    f"{n} ({qos_by_name[n]['description']})" if qos_by_name[n].get("description") else n for n in names
+                )
+                ask("qos", "Which QoS should this job use? Options: " + options)
         elif qos_by_name:
-            notes.append("No QoS requested; the scheduler applies the partition's default QoS.")
+            if partition and not partition["allowed_qos"]:
+                notes.append(no_qos_note(part_name))
+            else:
+                notes.append("No QoS requested; the scheduler applies the partition's default QoS.")
     if qos is not None:
         if qos not in qos_by_name:
             errors.append(f"qos {qos!r} is not a listed QoS")
+            qos = None
+        elif partition and not partition["allowed_qos"]:
+            errors.append(
+                f"partition {part_name} takes no QoS; remove the qos field and let the scheduler assign one"
+            )
             qos = None
         elif partition and qos not in partition["allowed_qos"]:
             errors.append(f"qos {qos!r} is not allowed on partition {part_name}: {', '.join(partition['allowed_qos'])}")

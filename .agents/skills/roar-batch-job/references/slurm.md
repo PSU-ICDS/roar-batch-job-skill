@@ -61,17 +61,20 @@ The site profile's `commands` section is authoritative. Use it when it differs f
 
 ## Site-specific notes
 
-- **Slurm version:** REPLACE_WITH_SLURM_VERSION
+- **Slurm version:** 26.05.1 (cluster name `2e`), confirmed on a submit node 2026-09-29
 - **Differences from the generic guidance above:**
   - Jobs are billed in credits for the *requested* resources. Memory above the partition's GB-per-core ratio is billed as extra cores (see `site-policy.md`). `job_estimate SCRIPT` estimates the cost before submission, and `credit_estimate -j JOBID` estimates it after.
-  - QoS is set automatically from the partition, so omit `--qos` unless the user picks `debug`, `express`, or `preempt`.
-  - The user guide's examples use `--ntasks=N` for a multithreaded single-node job. This skill uses `--ntasks=1 --cpus-per-task=N` instead, which gives the same cores and billing, and exports `OMP_NUM_THREADS` correctly. Explain this when users compare with the guide.
+  - QoS is set automatically from the partition, so omit `--qos` unless the user picks `debug`, `express`, or `preempt`. On `sla-prio`, omit it always: the scheduler assigns the QoS from the allocation's association and the skill never emits the directive there.
+  - The user guide's examples use `--ntasks=N` for a multithreaded single-node job. This skill uses `--ntasks=1 --cpus-per-task=N` instead, which gives the same cores and exports `OMP_NUM_THREADS` correctly. The billing is identical, confirmed with `job_estimate`: both forms of an 8-core, 64 GB, 4-hour job on `standard` estimate at 0.0894 credits. Explain this when users compare with the guide.
   - Use `--gres=gpu:<type>:<count>`, and always name the type.
 - **Required directives beyond those listed:** none. `--constraint` is optional; use it only when the job needs a CPU family or a specific node feature (for example, `--constraint=icelake`). Features come from `sinfo --Format=features:30,nodelist:20,cpus:5,memory:10,gres:30`.
 - **Known local pitfalls:**
-  - `--partition=sla-prio` is required for jobs charged to a reserved allocation, and hardware partitions must not be named.
-  - A generic `--gres=gpu:1` may land on the most expensive GPU.
+  - `--partition=sla-prio` is required for jobs charged to a reserved allocation, and hardware partitions must not be named. An sla-prio job carries no `--qos` line at all.
+  - A generic `--gres=gpu:1` may land on the most expensive GPU. Name the type: `a100`, `a40`, `v100`, `p100`, or a MIG slice (`a100_1g`, `a100_2g`, `a100_3g`).
+  - `MaxArraySize` is 5001, so array indices run 0-5000.
+  - `sla-prio` has `MaxTime=UNLIMITED`; the profile records a nominal 365-day ceiling so the validator has something to check, and the allocation's own terms govern.
+  - The default wall time is 1 day on every partition, so a job without `--time` is not unlimited.
   - Anaconda processes on submit nodes are often killed. Run conda setup inside jobs.
   - Scratch files older than 30 days are purged.
-  - `debug` allows one job per user. A second debug job waits.
+  - `debug` allows one running and one queued job per user, and caps a job at 64 cores, 512 GB, and 2 nodes. A third debug job is rejected at submission rather than queued, because the QoS sets `DenyOnLimit`.
   - `preempt` jobs can be killed after 15 minutes, so they need checkpointing.

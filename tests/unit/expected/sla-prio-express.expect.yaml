@@ -1,0 +1,4 @@
+# sla-prio takes no --qos, so naming one is an error whichever QoS it is.
+status: invalid
+errors_contain:
+  - "partition sla-prio takes no QoS"

@@ -1,0 +1,20 @@
+# The same allocation job without a qos field: valid, and the rendered script
+# must contain no --qos line.
+# Expected result: tests/unit/expected/sla-prio-no-qos.expect.yaml
+schema_version: 1
+mode: generate
+job_name: allocation-run
+command: ./simulate
+workdir: /storage/work/exampleuser/sim
+account: example_sc_default
+partition: sla-prio
+resources:
+  nodes: 2
+  ntasks: 96
+  cpus_per_task: 1
+  memory_gb: 128
+  memory_scope: per_node
+  walltime: "1-00:00:00"
+output:
+  stdout: logs/%x-%j.out
+  stderr: logs/%x-%j.err

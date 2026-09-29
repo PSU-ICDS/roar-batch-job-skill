@@ -22,3 +22,7 @@
 - The request or profile schemas (bump `schema_version` for incompatible changes)
 
 Scripts must stay free of network calls and must never execute scheduler commands. The safety tests enforce this.
+
+## Python version
+
+The scripts and the test suite must run on **Python 3.6**, because that is the stock `python3` on Roar submit nodes and users should not have to load a module before validating a request. In practice that rules out `date.fromisoformat`, the `subprocess.run` kwargs `capture_output` and `text`, walrus assignments, and dataclasses. f-strings are fine. Run `python3 tests/run_tests.py` on a submit node before opening a pull request.

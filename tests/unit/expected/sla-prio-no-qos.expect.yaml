@@ -1,0 +1,2 @@
+# No QoS requested and none emitted; the scheduler assigns it.
+status: ready

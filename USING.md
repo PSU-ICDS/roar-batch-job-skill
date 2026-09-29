@@ -101,7 +101,7 @@ python3 $S/validate_request.py request.yaml --check-paths
 python3 $S/render_slurm.py request.yaml --output job.sbatch
 ```
 
-The validator needs Python 3.9+ and PyYAML. `ready` means the request complies with your unit's policy. Anything else comes with the errors or questions to resolve.
+The validator needs Python 3.6+ and PyYAML, both already installed on Roar submit nodes. `ready` means the request complies with your unit's policy. Anything else comes with the errors or questions to resolve.
 
 ## 4. Chatbot interfaces
 
@@ -204,7 +204,7 @@ Most tools pick the skill automatically when your request matches its descriptio
 | **Your laptop or workstation** | Planning, validation, and rendering | Paths cannot be checked. Copy the script to the cluster and run `sbatch --test-only` there. |
 | **A remote development session on the cluster** (e.g. VS Code Remote-SSH) | Same as a login node | Subject to the same site policy. |
 
-The validator needs Python 3.9+ and PyYAML (`python3 -m pip install --user pyyaml`, or a module your center provides).
+The validator needs Python 3.6+ and PyYAML. On a Roar submit node the system `python3` (3.6.8) and its PyYAML are enough, so nothing needs installing. If you prefer a newer interpreter, run `module load python/3.12.12` first.
 
 ### 5.4 Permissions: keep yourself in the loop
 
@@ -272,7 +272,7 @@ Several harnesses can use a local or institutional model through an OpenAI-compa
 | The skill does not activate | Invoke it explicitly (see [5.2](#52-tool-reference)). Check that it is installed: `SKILL.md` must be in a folder named `roar-batch-job` directly under a skills directory. Restart or reload your tool. |
 | The AI suggests a partition, account, or GPU type that is not in your unit's profile | The skill or profile was not loaded, or the model ignored it. Point it at `assets/site-profile.yaml` and ask it to use only listed values. Always validate. |
 | The AI asks many questions | This is intended: it will not guess resources. Include more detail up front (see [3](#have-this-information-ready)). |
-| `ModuleNotFoundError: No module named 'yaml'` | Install PyYAML: `python3 -m pip install --user pyyaml`, or load your center's Python module. |
+| `ModuleNotFoundError: No module named 'yaml'` | You are probably in a conda environment or a loaded Python module without PyYAML. Run `module purge` to fall back to the system `python3`, or `python3 -m pip install --user pyyaml`. |
 | The validator says `write the literal username, not $USER` | Slurm does not expand variables in `#SBATCH` lines. Use the real path, such as `/scratch/jdoe/...`. |
 | The job fails immediately with no log file | The log directory did not exist. Run `mkdir -p` for it (the runbook lists the command) and resubmit. |
 | `sbatch --test-only` rejects a script the validator accepted | Your unit's profile may be out of date. Report it to the support contact in the script header. |

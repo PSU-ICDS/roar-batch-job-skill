@@ -54,10 +54,13 @@ def load(path):
 
 
 def run_script(name, *args):
+    # stdout/stderr=PIPE and universal_newlines, not capture_output/text:
+    # Roar submit nodes ship Python 3.6 and those kwargs arrived in 3.7.
     return subprocess.run(
         [sys.executable, str(SCRIPTS / name), *map(str, args)],
-        capture_output=True,
-        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        universal_newlines=True,
     )
 
 
@@ -71,6 +74,18 @@ class FrontmatterTests(unittest.TestCase):
         self.assertLessEqual(len(meta["name"]), 64)
         self.assertTrue(0 < len(meta["description"]) <= 1024)
         self.assertLessEqual(set(meta), PORTABLE_FRONTMATTER, "use only portable frontmatter fields")
+
+    def test_license_and_notice_are_bundled(self):
+        # Users install by copying the skill folder alone, so the attribution
+        # files must travel with it and stay identical to the repo-root copies.
+        for name in ("LICENSE", "NOTICE"):
+            bundled = SKILL / name
+            self.assertTrue(bundled.exists(), f"{name} is missing from the skill folder")
+            self.assertEqual(
+                bundled.read_text(encoding="utf-8"),
+                (ROOT / name).read_text(encoding="utf-8"),
+                f"{name} in the skill folder has drifted from the repo root; copy it again",
+            )
 
     def test_referenced_files_exist(self):
         text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
@@ -137,7 +152,7 @@ def make_case_test(case_path, expected_dir, profile_path):
                 expected.write_text(script, encoding="utf-8")
             self.assertTrue(expected.exists(), f"missing {expected}; run with UPDATE_EXPECTED=1")
             self.assertEqual(script, expected.read_text(encoding="utf-8"))
-            if subprocess.run(["bash", "-n"], input=script, text=True).returncode != 0:
+            if subprocess.run(["bash", "-n"], input=script, universal_newlines=True).returncode != 0:
                 self.fail("rendered script has shell syntax errors")
 
     return test

@@ -1,0 +1,21 @@
+# sla-prio jobs must not set a QoS at all: the scheduler assigns one from the
+# allocation's association. Any explicit qos must be refused.
+# Expected result: tests/unit/expected/sla-prio-express.expect.yaml
+schema_version: 1
+mode: generate
+job_name: allocation-run
+command: ./simulate
+workdir: /storage/work/exampleuser/sim
+account: example_sc_default
+partition: sla-prio
+qos: express
+resources:
+  nodes: 2
+  ntasks: 96
+  cpus_per_task: 1
+  memory_gb: 128
+  memory_scope: per_node
+  walltime: "1-00:00:00"
+output:
+  stdout: logs/%x-%j.out
+  stderr: logs/%x-%j.err

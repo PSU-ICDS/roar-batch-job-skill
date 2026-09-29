@@ -46,6 +46,10 @@ The validator returns `needs_input` with questions for `account`, `partition`, `
 |---|---|
 | `invalid-policy.yaml` | Unknown account, wall time above the partition limit, GPU on a CPU partition, too much memory, workdir outside allowed roots |
 | `qos-walltime.yaml` | Wall time above the debug QoS limit |
+| `unit/sla-prio-no-qos.yaml` | An allocation job on `sla-prio`: no `--qos` is requested or emitted |
+| `unit/sla-prio-express.yaml` | Naming any QoS on `sla-prio` is refused |
+| `unit/mig-inference.yaml` | An A100 MIG slice (`--gres=gpu:a100_1g:1`) |
+| `unit/a40-memory.yaml` | A memory request larger than a real A40 node |
 | `unsafe-command.yaml` | Download piped into a shell; API key on the command line |
 | `array-output-collision.yaml` | Array logs without `%A`/`%a`; too many array tasks |
 | `shell-variable-path.yaml` | `$USER` in a directive path, which Slurm would not expand |

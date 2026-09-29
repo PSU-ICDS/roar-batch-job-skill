@@ -2,13 +2,15 @@
 #
 # Sources: https://docs.icds.psu.edu (System overview, Compute hardware,
 # Hardware requests, Batch jobs, File storage, Free credits, Paid resources)
-# and scheduler queries on a submit node (submit.hpc.psu.edu).
-# Values marked "verify" come from the user guide and must be confirmed
-# against the scheduler before release (CUSTOMIZING.md step 3).
+# and read-only scheduler queries run on a submit node (submit.hpc.psu.edu)
+# on 2026-09-29 with tools/roar-facts.sh. Every value below comes from the
+# scheduler unless a comment says otherwise; where the user guide disagreed
+# with the scheduler, the scheduler won and the comment records the conflict.
 #
 #   python3 scripts/validate_profile.py
 #
-# Do not put secrets, tokens, or credentials in this file.
+# Do not put secrets, tokens, credentials, or individual account names in
+# this file. It is the same for every Roar user.
 
 schema_version: 1
 
@@ -16,158 +18,232 @@ unit:
   name: Roar (ICDS)
   owner: ICDS Client Support
   support_contact: icds@psu.edu
-  policy_last_verified: REPLACE_WITH_YYYY-MM-DD      # set when ICDS confirms these values
+  policy_last_verified: 2026-09-29
 
 scheduler:
   type: slurm
-  version: REPLACE_WITH_SLURM_VERSION                # sbatch --version
-  cluster: REPLACE_WITH_CLUSTER_NAME                 # scontrol show config | grep ClusterName
+  version: "26.05.1"                 # sbatch --version
+  cluster: "2e"                      # scontrol show config | ClusterName
 
 # Every user has the free "open" account (monthly READ credits). Paid credit
 # accounts are <prefix>_cr_<suffix>; child credit accounts are
 # <prefix>_crch_<suffix>. Reserved allocations are <prefix>_<type>_<suffix>
 # and run only in sla-prio. Users check theirs with `get_balance`.
+#
+# Verified: the hardware partitions carry DenyAccounts=reserved_allocation and
+# sla-prio carries AllowAccounts=reserved_allocation, so the split below is
+# enforced by the scheduler in both directions.
 accounts:
   - name: open
     description: Free monthly READ credits, available to every Roar user (do not roll over)
     allowed_partitions: [basic, standard, himem]
-  - pattern: "[a-z0-9]+_(cr|crch)_[a-z0-9]+"
+  - pattern: "[a-z0-9]+_(cr|crch|credits)_[a-z0-9]+"
     description: Paid credit account (<prefix>_cr_<suffix>) or child credit account (<prefix>_crch_<suffix>)
     example: "a credit account such as abc123_cr_default or research_crch_lab1"
     allowed_partitions: [basic, standard, himem]
-  - pattern: "[a-z0-9]+_(REPLACE_WITH_ALLOCATION_TYPE_CODES)_[a-z0-9]+"
+  # Allocation type codes observed in the account table on 2026-09-29. They
+  # name the reserved hardware: bc/sc/hc are basic/standard/himem cores, the
+  # rest are GPU models. Re-check when ICDS adds hardware.
+  - pattern: "[a-z0-9]+_(bc|sc|hc|sp|a100|a1001g|a1003g|p100|gh200|reserved)_[a-z0-9]+"
     description: Reserved (paid) allocation (<prefix>_<type>_<suffix>); runs only in sla-prio
-    example: "a reserved allocation such as abc123_<type>_default"
+    example: "a reserved allocation such as abc123_sc_default"
     allowed_partitions: [sla-prio]
 default_account: null
 
-# Node classes (verify with `sinfo -o '%P|%f|%c|%m|%G|%D'`): mem_gb_per_node
-# is the RealMemory of the smallest node in the class, in GB, less the memory
-# ICDS reserves for the OS (< 10 GB).
+# Node classes come from `sinfo -p <part> -o '%f|%c|%m|%G|%D'` and
+# `scontrol show node`. mem_gb_per_node is RealMemory floored to whole GB.
+# No node sets MemSpecLimit, so RealMemory is already net of the OS
+# reservation and nothing further is subtracted.
 partitions:
   - name: basic
     purpose: "cpu, single node, 4 GB/core, cheapest; no Infiniband"
-    max_walltime: REPLACE_WITH_MAX_WALLTIME
-    max_nodes: 1                     # policy: basic is for single-node jobs (Ethernet only)
-    mem_gb_per_core: 4
-    cost_weight: REPLACE_WITH_BASIC_BILLING_WEIGHT
-    allowed_qos: [normal, debug, express, preempt]   # verify: AllowQos
+    max_walltime: "14-00:00:00"
+    # Slurm sets MaxNodes=UNLIMITED; this is the partition's node count (120).
+    # basic has no Infiniband, so site-policy.md tells the skill to keep MPI
+    # jobs off it even though the scheduler would accept them.
+    max_nodes: 120
+    mem_gb_per_core: 4               # TRESBillingWeights CPU=71.76, Mem=17.94G
+    cost_weight: 1.0                 # reference point for the other partitions
+    allowed_qos: [normal, debug, express, preempt]
     node_classes:
       - &basic_sapphirerapids
         name: basic-sapphirerapids
-        features: [basic, sapphirerapids]
+        features: [bc, basic, sapphirerapids]
         cpus_per_node: 64
-        mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE    # guide: 256 GB
+        mem_gb_per_node: 241         # RealMemory 247000 MB (guide says 256 GB)
         gpus_per_node: 0
         gpu_types: []
   - name: standard
-    purpose: "cpu multi-node (Infiniband), 8 GB/core; all GPU nodes"
-    max_walltime: REPLACE_WITH_MAX_WALLTIME
-    max_nodes: REPLACE_WITH_MAX_NODES
-    mem_gb_per_core: 8
-    cost_weight: REPLACE_WITH_STANDARD_BILLING_WEIGHT
-    allowed_qos: [normal, debug, express, preempt]   # verify: AllowQos
+    purpose: "cpu multi-node (Infiniband), 8 GB/core; all general-access GPU nodes"
+    max_walltime: "14-00:00:00"
+    max_nodes: 295                   # MaxNodes=UNLIMITED; 295 nodes in the partition
+    mem_gb_per_core: 8               # TRESBillingWeights CPU=144.44, Mem=18.05G
+    cost_weight: 2.01                # 144.44 / 71.76
+    allowed_qos: [normal, debug, express, preempt]
     node_classes:
       - &std_icelake
         name: std-icelake
-        features: [standard, icelake]
+        features: [sc, standard, icelake]
         cpus_per_node: 48
-        mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE    # guide: 512 GB
+        mem_gb_per_node: 493         # RealMemory 505000 MB (guide says 512 GB)
         gpus_per_node: 0
         gpu_types: []
       - &std_genoa
         name: std-genoa
-        features: [standard, genoa]
+        features: [sc, standard, genoa]
         cpus_per_node: 64
-        mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE    # guide: 384 GB
+        mem_gb_per_node: 367         # RealMemory 376000 MB (guide says 384 GB)
+        gpus_per_node: 0
+        gpu_types: []
+      - &std_cascadelake
+        name: std-cascadelake
+        features: [sc, standard, cascadelake]
+        cpus_per_node: 48
+        mem_gb_per_node: 366         # RealMemory 375000 MB; 4 CPU-only nodes
         gpus_per_node: 0
         gpu_types: []
       - &gpu_a100
         name: gpu-a100
         features: [standard, a100, cascadelake]
         cpus_per_node: 48
-        mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE    # guide: 384 GB
+        mem_gb_per_node: 366         # RealMemory 375000 MB
         gpus_per_node: 2
         gpu_types: [a100]
       - &gpu_a40
         name: gpu-a40
-        features: [standard, a40, icelake]
+        features: [standard, a40]    # no CPU-family feature on these nodes
         cpus_per_node: 36
-        mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE    # guide: 1024 GB; sinfo example: 500 GB
+        mem_gb_per_node: 493         # RealMemory 505000 MB; the guide's 1024 GB is wrong
         gpus_per_node: 1
         gpu_types: [a40]
       - &gpu_v100
         name: gpu-v100
         features: [standard, v100, haswell]
         cpus_per_node: 24
-        mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE    # guide: 512 GB; sinfo example: 256 GB
+        mem_gb_per_node: 241         # RealMemory 247000 MB; the guide's 512 GB is wrong
         gpus_per_node: 1
         gpu_types: [v100]
       - &gpu_v100x4
         name: gpu-v100x4
         features: [standard, v100, skylake]
         cpus_per_node: 28
-        mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE    # guide: 768 GB
+        mem_gb_per_node: 744         # RealMemory 762000 MB (guide says 768 GB)
         gpus_per_node: 4
         gpu_types: [v100]
       - &gpu_p100
         name: gpu-p100
         features: [standard, p100, broadwell]
         cpus_per_node: 28
-        mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE    # guide: 256 GB
+        # The p100 nodes are mixed: most have 505000 MB, six have 247000 MB.
+        # The lower figure is used so any p100 node can satisfy the request.
+        mem_gb_per_node: 241
         gpus_per_node: 1
         gpu_types: [p100]
-      # MIG slices of A100s (gpu:a100_1g, gpu:a100_3g) are added once verified.
+      # MIG slices of A100s. Only two nodes carry them (p-gc-3005, p-gc-3037),
+      # so the queue can be long, but they are far cheaper than a whole A100.
+      # Each slice type is its own class so the per-type count stays correct.
+      - &gpu_a100_1g
+        name: gpu-a100-1g
+        features: [standard, a100_1g, cascadelake]
+        cpus_per_node: 48
+        mem_gb_per_node: 366
+        gpus_per_node: 2
+        gpu_types: [a100_1g]
+      - &gpu_a100_2g
+        name: gpu-a100-2g
+        features: [standard, a100_2g, cascadelake]
+        cpus_per_node: 48
+        mem_gb_per_node: 366
+        gpus_per_node: 1
+        gpu_types: [a100_2g]
+      - &gpu_a100_3g
+        name: gpu-a100-3g
+        features: [standard, a100_3g, cascadelake]
+        cpus_per_node: 48
+        mem_gb_per_node: 366
+        gpus_per_node: 4
+        gpu_types: [a100_3g]
   - name: himem
     purpose: "cpu, 20 GB/core, for memory-intensive jobs"
-    max_walltime: REPLACE_WITH_MAX_WALLTIME
-    max_nodes: REPLACE_WITH_MAX_NODES
-    mem_gb_per_core: 20
-    cost_weight: REPLACE_WITH_HIMEM_BILLING_WEIGHT
-    allowed_qos: [normal, debug, express, preempt]   # verify: AllowQos
+    max_walltime: "14-00:00:00"
+    max_nodes: 28                    # MaxNodes=UNLIMITED; 28 nodes in the partition
+    mem_gb_per_core: 20              # TRESBillingWeights CPU=197.88, Mem=9.89G
+    cost_weight: 2.76                # 197.88 / 71.76
+    allowed_qos: [normal, debug, express, preempt]
     node_classes:
       - &himem_icelake
         name: himem-icelake
-        features: [himem, icelake]
+        features: [hc, himem, icelake]
         cpus_per_node: 48
-        mem_gb_per_node: REPLACE_WITH_MEM_GB_PER_NODE    # guide: 1024 GB
+        mem_gb_per_node: 997         # RealMemory 1021000 MB (guide says 1024 GB)
         gpus_per_node: 0
         gpu_types: []
   - name: sla-prio
     purpose: "reserved allocations only; hardware is whatever the allocation includes"
-    max_walltime: REPLACE_WITH_MAX_WALLTIME
-    max_nodes: REPLACE_WITH_MAX_NODES
+    # Slurm sets MaxTime=UNLIMITED here. The value below is a practical ceiling
+    # so the validator has something to check; the allocation's terms govern.
+    max_walltime: "365-00:00:00"
+    max_nodes: 445                   # MaxNodes=UNLIMITED; 445 nodes in the partition
     recommend: false                 # chosen by allocation, never by cost
-    allowed_qos: [normal, debug, express, preempt]   # verify: AllowQos
+    cost_weight: null                # TRESBillingWeights are all 0 here
+    # Empty on purpose: jobs in sla-prio must not set --qos. The scheduler
+    # assigns the right QoS from the allocation's association. (Slurm would
+    # accept AllowQos=normal,reserved here, but naming either one explicitly
+    # is a good way to get a job rejected or billed against the wrong QoS.)
+    allowed_qos: []
     # The allocation's terms bound the hardware; the validator can only check
-    # that the request fits some Roar node.
+    # that the request fits some node in the partition.
     node_classes:
       - *basic_sapphirerapids
       - *std_icelake
       - *std_genoa
+      - *std_cascadelake
       - *gpu_a100
       - *gpu_a40
       - *gpu_v100
       - *gpu_v100x4
       - *gpu_p100
+      - *gpu_a100_1g
+      - *gpu_a100_2g
+      - *gpu_a100_3g
       - *himem_icelake
+      # Two one-off nodes reachable only through an allocation.
+      - name: special-ma
+        features: [ma, special]
+        cpus_per_node: 20
+        mem_gb_per_node: 2973        # RealMemory 3045000 MB; a single large-memory node
+        gpus_per_node: 0
+        gpu_types: []
+      - name: special-rtxpro6000
+        features: [rtxpro6000, special]
+        cpus_per_node: 64
+        mem_gb_per_node: 997
+        gpus_per_node: 1
+        gpu_types: [rtx_pro_6000]
 
 # The scheduler applies a default QoS by partition, so --qos is emitted only
 # when the user chooses one. The interactive QoS is for Portal sessions and is
-# not offered for batch jobs.
+# not offered for batch jobs. max_walltime is null where the QoS sets no
+# MaxWall of its own and the partition limit governs. A partition whose
+# allowed_qos is empty (sla-prio) never gets a --qos line at all.
 qos:
   - name: normal
-    description: "default; up to 14 days"
-    max_walltime: "14-00:00:00"
+    description: "default; the partition's wall-time limit applies (14 days on basic, standard, and himem)"
+    max_walltime: null
   - name: debug
-    description: "testing, debugging, compiling; one job per user, up to 4 hours"
+    description: "testing, debugging, compiling; 1 running and 1 queued job per user, up to 4 hours, 64 cores, 512 GB, 2 nodes"
     max_walltime: "04:00:00"
   - name: express
-    description: "rush jobs; charged at 2x; up to 14 days"
-    max_walltime: "14-00:00:00"
+    description: "rush jobs; charged at 2x (UsageFactor 2.0); the partition's wall-time limit applies"
+    max_walltime: null
   - name: preempt
-    description: "20% cheaper; may be preempted after the first 15 minutes; up to 48 hours"
+    description: "20% cheaper (UsageFactor 0.8); may be preempted after the first 15 minutes; up to 48 hours"
     max_walltime: "2-00:00:00"
+  # Listed so that a user who writes `qos: reserved` gets a useful error
+  # rather than "not a listed QoS". No partition allows it explicitly.
+  - name: reserved
+    description: "assigned automatically to sla-prio jobs by the scheduler; never request it explicitly"
+    max_walltime: null
 default_qos: null
 qos_required: false
 
@@ -183,10 +259,14 @@ storage:
   scratch_root: /scratch/$USER
 
 environment:
-  module_init: null                  # verify: bash -c 'type module' on a submit node
+  # Verified in a batch job: lmod is initialised through
+  # BASH_ENV=/usr/share/lmod/lmod/init/bash, so `module` is already a shell
+  # function on compute nodes and needs no setup line.
+  module_init: null
   module_purge: true                 # ICDS recommends module purge in batch scripts
-  conda_init: REPLACE_WITH_CONDA_INIT  # e.g. module load anaconda; eval "$(conda shell.bash hook)"
-  container_runtime: apptainer
+  # Verified in a batch job on 2026-09-29 (conda 4.11.0).
+  conda_init: 'module load anaconda; eval "$(conda shell.bash hook)"'
+  container_runtime: apptainer       # apptainer 1.5.3 at /usr/bin/apptainer
 
 commands:
   submit: sbatch
@@ -200,7 +280,7 @@ commands:
   cancel: scancel JOBID
 
 policies:
-  max_array_tasks: REPLACE_WITH_MAX_ARRAY_TASKS    # MaxArraySize - 1
+  max_array_tasks: 5000              # MaxArraySize = 5001
   # Keep false until ICDS has reviewed and tested the skill.
   allow_submission: false
   # A generic --gres=gpu:N may be given the most expensive GPU (docs: Hardware requests).

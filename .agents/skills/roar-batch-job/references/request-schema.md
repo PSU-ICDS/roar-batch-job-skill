@@ -10,7 +10,8 @@ command: python train.py --config configs/base.yaml   # single line
 workdir: /absolute/path/under/an/allowed/root          # literal path, no $USER
 account: null             # must be listed in, or match a pattern in, the site profile
 partition: null           # must be listed in the site profile; the validator recommends one
-qos: null                 # null uses default_qos, or is omitted when qos_required is false
+qos: null                 # null uses default_qos, or is omitted when qos_required is false.
+                          # Must stay null for a partition whose allowed_qos is empty.
 resources:
   nodes: 1                # default 1
   ntasks: 1               # processes (MPI ranks); default 1
