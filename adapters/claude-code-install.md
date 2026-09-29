@@ -33,7 +33,7 @@ Claude Code supports extra frontmatter fields that other tools may reject. To ke
 ```yaml
 ---
 name: roar-batch-job
-description: Create and validate local HPC batch scripts; use for scheduler requests and job debugging.
+description: Create and validate Slurm batch scripts for the Roar cluster; use for scheduler requests and job debugging.
 disable-model-invocation: true
 ---
 ```

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate a site profile for the hpc-batch-job skill.
+"""Validate a site profile for the roar-batch-job skill.
 
 Usage:
     python3 validate_profile.py [PROFILE]

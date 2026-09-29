@@ -1,44 +1,42 @@
-# hpc-batch-job-skill (generic template)
+# roar-batch-job-skill
 
-A model-agnostic AI skill that turns a workload description into a validated, policy-compliant Slurm batch script. It uses the Agent Skills `SKILL.md` convention, so the same files work in Claude Code, Gemini CLI, chatbots, and self-hosted harnesses.
+An AI skill that turns a workload description into a validated, policy-compliant Slurm batch script for **Roar**, the Penn State ICDS cluster. It uses the Agent Skills `SKILL.md` convention, so the same files work in Claude Code, Codex, Gemini CLI, chatbots, and self-hosted harnesses.
 
-> **This is a generic template.** It contains no real accounts, partitions, paths, or policy. It refuses to mark any job as ready until your unit supplies and validates its own site profile. See **[CUSTOMIZING.md](CUSTOMIZING.md)** for step-by-step adoption instructions, or [the customization checklist](.agents/skills/hpc-batch-job/references/customization-checklist.md) for the short version.
-
-The design follows [`hpc-batch-ai-skill-guide.md`](hpc-batch-ai-skill-guide.md).
+The site profile was verified against the Roar scheduler on 2026-09-29 (Slurm 26.05.1, cluster `2e`). Support: icds@psu.edu.
 
 | You are... | Read |
 |---|---|
-| A cluster user who wants to use the skill (chatbot or coding agent, hosted or self-hosted model) | [USING.md](USING.md) |
-| Setting the skill up for your unit | [CUSTOMIZING.md](CUSTOMIZING.md) |
-| Contributing to the template | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| A Roar user who wants to use the skill (chatbot or coding agent, hosted or self-hosted model) | [USING.md](USING.md) |
+| Maintaining the skill | [CONTRIBUTING.md](CONTRIBUTING.md), [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md) |
 
 ## What the skill does
 
 1. Collects a structured resource request and asks for missing values instead of inventing them.
-2. Validates the request against the unit's site profile: accounts, partitions, QoS, limits, GPU types, storage roots, and unsafe commands.
-3. Renders a Slurm script from a template, with deterministic logging.
-4. Presents the script and a runbook. It never submits, cancels, or deletes without explicit confirmation, and submission is disabled by default.
+2. Validates the request against Roar's site profile: accounts (`open`, credit accounts, reserved allocations), partitions (`basic`, `standard`, `himem`, `sla-prio`), node classes, QoS, GPU types, storage roots, and unsafe commands.
+3. Recommends the cheapest partition that fits, using Roar's credit billing ratios, and lets the user choose.
+4. Renders a Slurm script from a template, with deterministic logging.
+5. Presents the script and a runbook, including `job_estimate` and `get_balance`. It never submits, cancels, or deletes without explicit confirmation, and submission is disabled.
 
 ## Layout
 
 ```text
-.agents/skills/hpc-batch-job/        canonical skill location (portable)
+.agents/skills/roar-batch-job/       the skill (install this directory)
 ├── SKILL.md                         instructions and portable frontmatter
 ├── references/
+│   ├── site-policy.md               Roar rules the profile cannot express
+│   ├── slurm.md                     Slurm directives, pitfalls, and Roar notes
 │   ├── request-schema.md            structured request format
-│   ├── site-policy.template.md      → copy to site-policy.md (unit-owned)
-│   ├── slurm.template.md            → copy to slurm.md (unit-owned)
-│   ├── customization-checklist.md   adoption steps
-│   └── examples.md                  worked examples
+│   └── examples.md                  worked Roar examples
 ├── scripts/
 │   ├── validate_profile.py          checks the site profile
 │   ├── validate_request.py          checks a request against the profile
 │   ├── render_slurm.py              renders a validated request
 │   └── hpc_common.py                shared helpers
 └── assets/
-    ├── site-profile.template.yaml   → copy to site-profile.yaml (unit-owned)
+    ├── site-profile.yaml            Roar accounts, partitions, limits, and commands
     └── slurm-template.sh            script template
-tests/                               template cases (fake profile); tests/unit/ holds a unit's own cases
+tests/                               validator cases (fake profile) and tests/unit/ (Roar profile)
+tools/roar-facts.sh                  collects scheduler facts on a submit node to re-verify the profile
 adapters/                            install notes: chatbots, Claude Code, Codex, Gemini CLI,
                                      Copilot/Cursor/OpenCode, self-hosted harness
 ```
@@ -51,27 +49,13 @@ adapters/                            install notes: chatbots, Claude Code, Codex
 
 The scripts make no network calls and never run scheduler commands.
 
-## Quick start (for an adopting unit)
+## Try it
 
 ```bash
-cd .agents/skills/hpc-batch-job
-cp assets/site-profile.template.yaml assets/site-profile.yaml
-cp references/site-policy.template.md references/site-policy.md
-cp references/slurm.template.md references/slurm.md
-# edit the three files with values verified by your HPC center, then:
-python3 scripts/validate_profile.py
-```
-
-Then follow [CUSTOMIZING.md](CUSTOMIZING.md) to add unit tests, verify on the cluster and in your AI tools, get review, and install for users.
-
-## Try it with the fake test profile
-
-```bash
-S=.agents/skills/hpc-batch-job/scripts
-P=tests/fixtures/example-profile.yaml
-python3 $S/validate_request.py tests/cases/missing-info.yaml --profile $P   # needs_input
-python3 $S/validate_request.py tests/cases/invalid-policy.yaml --profile $P # invalid
-python3 $S/render_slurm.py tests/cases/gpu-training.yaml --profile $P       # prints a script
+S=.agents/skills/roar-batch-job/scripts
+python3 $S/validate_profile.py                                  # checks the Roar profile
+python3 $S/validate_request.py tests/unit/cases/mig-inference.yaml   # ready
+python3 $S/render_slurm.py tests/unit/cases/mig-inference.yaml       # prints a script
 ```
 
 ## Tests
@@ -81,14 +65,18 @@ python3 tests/run_tests.py
 UPDATE_EXPECTED=1 python3 tests/run_tests.py   # after an intentional rendering change
 ```
 
-Tests cover frontmatter portability, profile validation, request validation (ready, needs_input, and invalid cases), rendering against expected output, shell syntax, overwrite protection, and a check that the scripts cannot run commands or use the network.
+Tests cover frontmatter portability, profile validation, request validation (ready, needs_input, and invalid cases), rendering against expected output, shell syntax, overwrite protection, and a check that the scripts cannot run commands or use the network. `tests/unit/` checks Roar-specific behavior against the real profile; `tests/cases/` checks validator behavior against a fixed fake profile so those cases do not change when Roar does.
+
+## Re-verifying the profile
+
+Re-run `bash tools/roar-facts.sh` on a submit node after maintenance windows and whenever partitions, limits, QoS, accounts, or GPU hardware change, then update `policy_last_verified` in `assets/site-profile.yaml` and `references/site-policy.md`. See [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md#collecting-cluster-facts).
 
 ## Compatibility
 
-- **Scheduler:** Slurm only in this release. The request schema and skill layout leave room to add PBS or LSF references later.
-- **Submission:** intentionally disabled by default (`policies.allow_submission: false`).
-- **Adapters:** Claude Code, OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCode, tools without skill support (instruction-file fallback), chatbots (upload or paste), and self-hosted models and harnesses. See [USING.md](USING.md).
+- **Scheduler:** Slurm only.
+- **Submission:** disabled (`policies.allow_submission: false`). Users run `sbatch` themselves.
+- **Adapters:** Claude Code is the tested tool. Adapters for OpenAI Codex, Gemini CLI, GitHub Copilot, Cursor, OpenCode, tools without skill support, chatbots, and self-hosted harnesses are included but not yet tested. See [USING.md](USING.md).
 
 ## Governance
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [CHANGELOG.md](CHANGELOG.md). Changes to validation rules, side-effecting commands, or safety behavior need review from the template owners.
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [CHANGELOG.md](CHANGELOG.md). Licensed under Apache-2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE).

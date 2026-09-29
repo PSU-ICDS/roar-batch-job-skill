@@ -1,26 +1,24 @@
 ---
 name: roar-batch-job
-description: Create, validate, and explain Slurm batch-job scripts for the local HPC cluster using the unit's site profile. Use when the user asks to run a program on the cluster, requests a Slurm job script, needs help choosing CPUs, memory, GPUs, or wall time, wants a job array, or asks how to submit, monitor, cancel, or debug a batch job.
+description: Create, validate, and explain Slurm batch-job scripts for the Roar cluster at Penn State ICDS using its verified site profile. Use when the user asks to run a program on the cluster, requests a Slurm job script, needs help choosing CPUs, memory, GPUs, or wall time, wants a job array, or asks how to submit, monitor, cancel, or debug a batch job.
 license: Apache-2.0 (see LICENSE and NOTICE at the repository root)
-compatibility: Requires Python 3.9+ with PyYAML for the bundled validators. Scheduler command-line tools are needed only for optional test-only validation or confirmed submission.
+compatibility: Requires Python 3.6+ with PyYAML (the stock python3 on Roar submit nodes) for the bundled validators. Scheduler command-line tools are needed only for optional test-only validation or confirmed submission.
 metadata:
   skill_version: "0.2.0"
   scheduler_family: slurm
-  template: "true"
 ---
 
-# HPC Batch Job Skill
+# Roar Batch Job Skill
 
 ## Mission
 
-Turn a workload description into a reproducible, policy-compliant Slurm batch-job package: a structured resource plan, a validated job script, and a short runbook.
+Turn a workload description into a reproducible, policy-compliant Slurm batch-job package for Roar: a structured resource plan, a validated job script, and a short runbook.
 
 ## Operating rules
 
 Paths in this file are relative to the directory that contains this `SKILL.md`.
 
-
-1. Read `assets/site-profile.yaml` before recommending any account, partition, QoS, GPU type, wall time, memory, module, or path. If the file is missing, or still contains `REPLACE_WITH_` placeholders, stop and tell the user the skill has not been configured for this site. Do not fall back to generic cluster values.
+1. Read `assets/site-profile.yaml` before recommending any account, partition, QoS, GPU type, wall time, memory, module, or path. If the file is missing, or still contains `REPLACE_WITH_` placeholders, stop and tell the user the skill installation is incomplete and to contact the support contact in `references/site-policy.md`. Do not fall back to generic cluster values.
 2. Read `references/site-policy.md` for local rules that the profile cannot express, and `references/slurm.md` for directive semantics and pitfalls.
 3. Never invent or infer an account, partition, QoS, GPU type, time limit, or project path — not from a project name, username, email address, or earlier conversation. Ask.
 4. Prefer the smallest plausible resource request and state every assumption.
@@ -93,12 +91,11 @@ Only after explicit confirmation, and only if `policies.allow_submission` is `tr
 
 ## Additional resources
 
-- `assets/site-profile.yaml` — the unit's verified configuration (created from `assets/site-profile.template.yaml`).
-- `references/site-policy.md` — local policy text (created from `references/site-policy.template.md`).
-- `references/slurm.md` — Slurm directive reference and pitfalls (created from `references/slurm.template.md`).
+- `assets/site-profile.yaml` — Roar's verified accounts, partitions, node classes, QoS, limits, and commands.
+- `references/site-policy.md` — Roar policy the profile cannot express: billing, partition choice, storage, and data rules.
+- `references/slurm.md` — Slurm directive reference, pitfalls, and Roar-specific notes.
 - `references/request-schema.md` — the structured request format.
-- `references/examples.md` — worked request examples.
-- `references/customization-checklist.md` — setup steps for adopting units.
+- `references/examples.md` — worked Roar request examples.
 - `scripts/validate_profile.py` — checks the site profile.
 - `scripts/validate_request.py` — checks a request against the profile.
 - `scripts/render_slurm.py` — renders a validated request with `assets/slurm-template.sh`.

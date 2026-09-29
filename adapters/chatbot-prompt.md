@@ -11,14 +11,12 @@ cd .agents/skills
 zip -r roar-batch-job.zip roar-batch-job -x '*/__pycache__/*'
 ```
 
-Upload only a customized copy. The generic template has no site profile, so it will refuse to produce ready scripts.
-
 ## Pattern B: paste an activation prompt
 
 For chatbots without skill support, attach `SKILL.md`, `assets/site-profile.yaml`, and the reference that matches the request (usually `references/slurm.md`). Then paste:
 
 ```text
-You are using the HPC batch-job skill in the attached files.
+You are using the Roar batch-job skill in the attached files.
 Before answering, read SKILL.md, the site profile, and only the scheduler reference relevant to this request.
 Follow the skill's intake, validation, and confirmation rules.
 Build the structured request first, keep unknown values null, and ask me for them.

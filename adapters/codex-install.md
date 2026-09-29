@@ -10,16 +10,16 @@ Codex (CLI and IDE extension) reads Agent Skills from `.agents/skills/`, which i
 
 ## Install
 
-- **Working inside the unit's skill repository:** nothing to do. Start `codex` from the repository.
+- **Working inside the skill repository:** nothing to do. Start `codex` from the repository.
 - **Your own project:**
   ```bash
   mkdir -p .agents/skills
-  ln -s /path/to/unit-skill-repo/.agents/skills/roar-batch-job .agents/skills/roar-batch-job
+  ln -s /path/to/roar-batch-job-skill/.agents/skills/roar-batch-job .agents/skills/roar-batch-job
   ```
 - **All your projects:**
   ```bash
   mkdir -p ~/.agents/skills
-  ln -s /path/to/unit-skill-repo/.agents/skills/roar-batch-job ~/.agents/skills/roar-batch-job
+  ln -s /path/to/roar-batch-job-skill/.agents/skills/roar-batch-job ~/.agents/skills/roar-batch-job
   ```
 - **Everyone on a shared system (administrators):** install a released copy under `/etc/codex/skills/roar-batch-job/`.
 

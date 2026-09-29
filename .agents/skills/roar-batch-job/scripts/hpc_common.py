@@ -1,4 +1,4 @@
-"""Shared helpers for the hpc-batch-job skill scripts.
+"""Shared helpers for the roar-batch-job skill scripts.
 
 These scripts make no network calls and never submit, cancel, or delete jobs.
 """

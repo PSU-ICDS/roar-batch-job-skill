@@ -293,7 +293,7 @@ def validate_request(request, profile, check_paths=False):
             "status": "config_error",
             "errors": ["site profile: " + e for e in profile_errors],
             "questions": [],
-            "notes": ["The skill is not configured for this site. See references/customization-checklist.md."],
+            "notes": ["The site profile is missing or incomplete. Reinstall the skill from its repository, or contact the support contact in references/site-policy.md."],
         }
 
     errors += [f"unresolved placeholder at {p}" for p in find_placeholders(request)]

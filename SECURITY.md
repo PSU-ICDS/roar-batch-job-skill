@@ -11,9 +11,9 @@ This repository contains instructions and scripts that an AI agent may read and 
 - Ways a request or file could make the skill submit, cancel, or delete jobs without confirmation.
 - Bypasses of the validators' path, command, or secret screening.
 - Scripts that make network calls or execute commands.
-- Real site data (accounts, hostnames, paths, credentials) committed to the template.
+- Credentials, individual account names, or non-public cluster details committed to the repository. The site profile should hold only cluster-wide facts.
 
-## Guidance for adopting units
+## Guidance for installers
 
 - Audit any skill before installing it. Skills can direct an agent to read files and run commands.
 - Enforce submission gates in the harness or tool permissions, not only in the skill's instructions.

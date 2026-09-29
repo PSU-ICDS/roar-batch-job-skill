@@ -6,6 +6,7 @@ This file records the changes the Roar customization needed in the **portable** 
 - **Skill version after changes:** `0.2.0` (all additions are optional and backward compatible, so this is a MINOR bump)
 - **Roar source:** https://docs.icds.psu.edu
 - **Commit:** the Roar customization commit on `main` after `c50b455`
+- **Note:** the template-only files (`CUSTOMIZING.md`, `references/customization-checklist.md`, and the `.template` files) were later removed from this repository. Their Roar-era versions, including the changes listed below, are in commit `f258a8b`. Mentions of `CUSTOMIZING.md` below refer to the upstream template.
 
 ## How to upstream
 
@@ -26,7 +27,7 @@ The portable changes are in these files (paths use this repo's renamed skill dir
 | `tests/expected/*.sbatch` | portable | header only: version `0.2.0`. Upstream the header keeps `hpc-batch-job`; regenerate with `UPDATE_EXPECTED=1`. |
 | `CUSTOMIZING.md`, `CHANGELOG.md` | portable docs | guidance and changelog for the new fields |
 
-Suggested upstream procedure: diff this branch against `c50b455` restricted to the files above, apply the diff with `roar-batch-job` → `hpc-batch-job` in paths, run `UPDATE_EXPECTED=1 python3 tests/run_tests.py`, and confirm that the only change to `tests/expected/*.sbatch` is the version line. Existing profiles validate unchanged, and every existing test case produces identical output apart from that line.
+Suggested upstream procedure: diff commit `f258a8b` against `c50b455` restricted to the files above, apply the diff with `roar-batch-job` → `hpc-batch-job` in paths, run `UPDATE_EXPECTED=1 python3 tests/run_tests.py`, and confirm that the only change to `tests/expected/*.sbatch` is the version line. Existing profiles validate unchanged, and every existing test case produces identical output apart from that line.
 
 ---
 

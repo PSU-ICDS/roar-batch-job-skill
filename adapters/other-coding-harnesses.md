@@ -30,10 +30,10 @@ These tools support the Agent Skills `SKILL.md` format and read `.agents/skills/
 ```bash
 # project
 mkdir -p .agents/skills
-ln -s /path/to/unit-skill-repo/.agents/skills/roar-batch-job .agents/skills/roar-batch-job
+ln -s /path/to/roar-batch-job-skill/.agents/skills/roar-batch-job .agents/skills/roar-batch-job
 # personal
 mkdir -p ~/.agents/skills
-ln -s /path/to/unit-skill-repo/.agents/skills/roar-batch-job ~/.agents/skills/roar-batch-job
+ln -s /path/to/roar-batch-job-skill/.agents/skills/roar-batch-job ~/.agents/skills/roar-batch-job
 ```
 
 ## Tools without skill support
@@ -41,9 +41,9 @@ ln -s /path/to/unit-skill-repo/.agents/skills/roar-batch-job ~/.agents/skills/ro
 For harnesses that do not load `SKILL.md` automatically (for example, Aider, or older versions of the tools above), point the agent at the skill from the instruction file the tool reads: `AGENTS.md`, `CONVENTIONS.md`, a rules file, or a system-prompt setting. Add:
 
 ```markdown
-## HPC batch jobs
+## Roar batch jobs
 
-For any request to write, validate, submit, monitor, or debug a cluster batch job,
+For any request to write, validate, submit, monitor, or debug a Roar batch job,
 read and follow `.agents/skills/roar-batch-job/SKILL.md` before answering.
 Resolve paths in that file relative to `.agents/skills/roar-batch-job/`.
 Read `assets/site-profile.yaml` there before choosing any account, partition, QoS, GPU type, or limit.

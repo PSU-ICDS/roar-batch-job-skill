@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Regression tests for the hpc-batch-job skill template.
+"""Regression tests for the roar-batch-job skill.
 
 Usage:
     python3 tests/run_tests.py            # run all tests
     UPDATE_EXPECTED=1 python3 tests/run_tests.py   # regenerate expected scripts
 
 Two suites of request cases run:
-    tests/cases/       checked against tests/fixtures/example-profile.yaml (fake values)
-    tests/unit/cases/  checked against the unit's assets/site-profile.yaml, if it exists
+    tests/cases/       validator and renderer behavior, checked against the fake
+                       tests/fixtures/example-profile.yaml so the cases stay stable
+                       when the Roar profile changes
+    tests/unit/cases/  Roar behavior, checked against assets/site-profile.yaml
 Each case NAME.yaml needs expected/NAME.expect.yaml, plus expected/NAME.sbatch
 when the expected status is ready.
 
@@ -23,7 +25,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-# The skill directory may be renamed by an adopting unit; find it by SKILL.md.
+# Find the skill directory by its SKILL.md.
 _skill_dirs = sorted(p.parent for p in (ROOT / ".agents" / "skills").glob("*/SKILL.md"))
 if len(_skill_dirs) != 1:
     sys.exit(f"expected exactly one skill under .agents/skills/, found {len(_skill_dirs)}")
@@ -33,7 +35,6 @@ CASES = ROOT / "tests" / "cases"
 EXPECTED = ROOT / "tests" / "expected"
 PROFILE = ROOT / "tests" / "fixtures" / "example-profile.yaml"
 HETERO_PROFILE = ROOT / "tests" / "fixtures" / "example-hetero-profile.yaml"
-TEMPLATE_PROFILE = SKILL / "assets" / "site-profile.template.yaml"
 UNIT_PROFILE = SKILL / "assets" / "site-profile.yaml"
 UNIT_CASES = ROOT / "tests" / "unit" / "cases"
 UNIT_EXPECTED = ROOT / "tests" / "unit" / "expected"
@@ -90,8 +91,6 @@ class FrontmatterTests(unittest.TestCase):
     def test_referenced_files_exist(self):
         text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
         for rel in set(re.findall(r"`((?:references|scripts|assets)/[\w./-]+)`", text)):
-            if rel in ("assets/site-profile.yaml", "references/site-policy.md", "references/slurm.md"):
-                continue  # created by each adopting unit from the .template files
             self.assertTrue((SKILL / rel).exists(), f"SKILL.md references missing file {rel}")
 
 
@@ -99,20 +98,13 @@ class ProfileTests(unittest.TestCase):
     def test_fixture_profile_is_valid(self):
         self.assertEqual(validate_profile(load(PROFILE)), [])
 
-    def test_template_profile_fails_only_on_placeholders(self):
-        errors = validate_profile(load(TEMPLATE_PROFILE))
-        self.assertTrue(errors, "the template must not validate until customized")
-        other = [e for e in errors if not e.startswith("unresolved placeholder")]
-        self.assertEqual(other, [], "template has structural errors besides placeholders")
-
     def test_unconfigured_profile_blocks_requests(self):
-        request = load(CASES / "gpu-training.yaml")
-        report = validate_request(request, load(TEMPLATE_PROFILE))
+        profile = load(PROFILE)
+        profile["unit"]["owner"] = "REPLACE_WITH_OWNER"
+        report = validate_request(load(CASES / "gpu-training.yaml"), profile)
         self.assertEqual(report["status"], "config_error")
 
     def test_unit_profile_is_valid(self):
-        if not UNIT_PROFILE.exists():
-            self.skipTest("no assets/site-profile.yaml yet (expected in the generic template)")
         self.assertEqual(validate_profile(load(UNIT_PROFILE)), [])
 
     def test_missing_profile_exits_config_error(self):

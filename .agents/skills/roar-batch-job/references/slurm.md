@@ -1,6 +1,6 @@
 # Slurm reference
 
-<!-- Roar (ICDS). Generic sections from the template; Roar notes at the end. -->
+<!-- Roar (ICDS). General Slurm guidance first; Roar-specific notes at the end. -->
 
 ## Directives the renderer emits
 
@@ -62,7 +62,7 @@ The site profile's `commands` section is authoritative. Use it when it differs f
 ## Site-specific notes
 
 - **Slurm version:** 26.05.1 (cluster name `2e`), confirmed on a submit node 2026-09-29
-- **Differences from the generic guidance above:**
+- **Differences from the general guidance above:**
   - Jobs are billed in credits for the *requested* resources. Memory above the partition's GB-per-core ratio is billed as extra cores (see `site-policy.md`). `job_estimate SCRIPT` estimates the cost before submission, and `credit_estimate -j JOBID` estimates it after.
   - QoS is set automatically from the partition, so omit `--qos` unless the user picks `debug`, `express`, or `preempt`. On `sla-prio`, omit it always: the scheduler assigns the QoS from the allocation's association and the skill never emits the directive there.
   - The user guide's examples use `--ntasks=N` for a multithreaded single-node job. This skill uses `--ntasks=1 --cpus-per-task=N` instead, which gives the same cores and exports `OMP_NUM_THREADS` correctly. The billing is identical, confirmed with `job_estimate`: both forms of an 8-core, 64 GB, 4-hour job on `standard` estimate at 0.0894 credits. Explain this when users compare with the guide.
