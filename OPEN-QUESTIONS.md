@@ -35,7 +35,8 @@ Status key: **open**, **assumed** (a provisional answer is in the draft; confirm
 
 | # | Question | Status | Draft assumption | Goes to |
 |---|---|---|---|---|
-| P1 | Can CPU-only jobs in `standard` be scheduled on GPU nodes? If so, how are they billed, and should the skill steer them away? | open | the scheduler decides; no steering | `site-policy.md`; template proposal A in `review.md` |
+| P1 | Can CPU-only jobs in `standard` be scheduled on GPU nodes? | **closed** (2026-09-29, project owner): yes; the skill does not steer them away | GPU node classes fit CPU-only requests | `site-policy.md` |
+| P1a | Is a CPU-only job on a GPU node billed differently from one on a CPU node? If it is, the skill should warn users and offer a CPU-family `--constraint` | open | billed the same | `site-policy.md` |
 | P2 | Is `basic` limited to single-node jobs by policy or only by guidance? | assumed | `max_nodes: 1` (single node, no Infiniband) | `partitions[basic].max_nodes` |
 | P3 | Are MIG slices (`a100_1g`, `a100_3g`) available to credit accounts in `standard`? Which should the skill offer? | open | not offered | `node_classes`, GPU guidance |
 | P4 | Special node groups in the `sinfo` example (`mri`, `nih`, `ma`, `v100s`, `t4`, `rtx_6000`): allocation-only? Should they appear under `sla-prio`? | open | excluded | `partitions[sla-prio].node_classes` |

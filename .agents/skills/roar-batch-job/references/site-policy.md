@@ -37,7 +37,7 @@ Choose the partition by best fit. The validator ranks partitions that fit the re
   - `express`: rush jobs, charged at **2×**. Only use it when the user explicitly accepts the extra cost.
   - `preempt`: 20% cheaper, but the job may be preempted after its first 15 minutes, and it can run for at most 48 hours. Only suggest it for jobs that checkpoint and can restart.
 - **GPUs:** always request a specific type (`a100`, `a40`, `v100`, `p100`). A generic `--gres=gpu:N` may be assigned the most expensive GPU. Choose the cheapest type that meets the job's GPU memory needs: P100 (12 GB), V100 (32 GB), A100 (40 GB), A40 (48 GB). Requesting GPUs for software that is not GPU-enabled only wastes credits.
-- **CPU-only jobs on GPU nodes:** it is not yet confirmed whether a CPU-only job in `standard` can be placed on GPU nodes, or how it is charged there (open question for ICDS). Until this is resolved, do not add constraints to steer CPU-only jobs, and mention the question if the user asks.
+- **CPU-only jobs on GPU nodes:** allowed. A CPU-only job in `standard` may be placed on a GPU node, and the validator counts GPU nodes as fitting CPU-only requests. Do not add constraints to keep CPU jobs off GPU nodes. Use `--constraint` only when the user needs a specific CPU family (for example `icelake`), which also keeps the job on those nodes. Whether a CPU-only job on a GPU node is charged differently is not yet confirmed (see OPEN-QUESTIONS.md P1a).
 - Suggest `job_estimate <script>` before submitting, and `seff <jobid>` after a job, to right-size memory and cores.
 
 ## Software environment

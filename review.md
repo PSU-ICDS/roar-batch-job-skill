@@ -105,7 +105,7 @@ Suggested upstream procedure: diff this branch against `c50b455` restricted to t
 
 These came up during the Roar customization but need a decision before they are built.
 
-A. **Keep CPU-only jobs off GPU nodes (`node_classes[].gpu_only`).** In a mixed partition, the validator treats a GPU node class as fitting a CPU-only request. Whether Roar allows or bills this is an open question for ICDS. If it doesn't allow it, add `gpu_only: true` so CPU requests match only CPU classes. Possibly also add a class `constraint` that the renderer emits automatically when a request fits only one class family.
+A. **Keep CPU-only jobs off GPU nodes (`node_classes[].gpu_only`).** In a mixed partition, the validator treats a GPU node class as fitting a CPU-only request. *Not needed for Roar:* ICDS confirmed that CPU-only jobs may run on GPU nodes, which matches the current behavior. It is still useful upstream for sites that reserve GPU nodes for GPU work: add `gpu_only: true` so CPU requests match only CPU classes. Possibly also add a class `constraint` that the renderer emits automatically when a request fits only one class family.
 
 B. **GPU cost in recommendations.** `cost_weight` is per partition. GPU types differ greatly in price (the ICDS docs say "more expensive nodes cost more"). A per-class `cost_weight`, or a per-GPU-type weight, would let the skill recommend the cheapest GPU type that meets a stated GPU-memory need.
 
