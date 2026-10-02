@@ -1,11 +1,10 @@
-# Template review: changes needed for Roar (ICDS)
+# Template review: proposed changes to hpc-batch-job
 
-This file records the changes the Roar customization needed in the **portable** parts of the `hpc-batch-job` template, so they can be proposed upstream separately from the Roar-specific configuration. Each item gives the Roar evidence, the change made in this repository, and upstream notes.
+This file lists only the changes to the **portable** parts of the `hpc-batch-job` template, so they can be proposed upstream. Roar-specific configuration (the site profile, site policy, Slurm notes, skill rename, license, and `tools/roar-facts.sh`) is not part of this proposal and is tracked in [`OPEN-QUESTIONS.md`](OPEN-QUESTIONS.md). Each item gives the motivating problem (Roar is the example site), the template change, and upstream notes.
 
 - **Based on:** template commit `c50b455` ("Initial Template", CHANGELOG `0.1.0` + Unreleased)
 - **Skill version after changes:** `0.2.0` (all additions are optional and backward compatible, so this is a MINOR bump)
-- **Roar source:** https://docs.icds.psu.edu
-- **Commit:** the Roar customization commit on `main` after `c50b455`
+- **Commit:** `c2ef37a` (the template changes are mixed with Roar configuration in that commit; use the file list below)
 - **Note:** the template-only files (`CUSTOMIZING.md`, `references/customization-checklist.md`, and the `.template` files) were later removed from this repository. Their Roar-era versions, including the changes listed below, are in commit `f258a8b`. Mentions of `CUSTOMIZING.md` below refer to the upstream template.
 
 ## How to upstream
@@ -18,16 +17,19 @@ The portable changes are in these files (paths use this repo's renamed skill dir
 | `scripts/validate_profile.py` | portable | validates the new optional fields (items 1–7) |
 | `scripts/validate_request.py` | portable | node-class fit, constraints, account patterns, partition recommendation, optional QoS, empty `allowed_qos` (item 9), `any` GPU policy |
 | `scripts/render_slurm.py` | portable | emits `--constraint`; header uses the skill name from `SKILL.md` |
-| `SKILL.md` | portable | intake and workflow text for recommendations, constraints, pattern accounts, and cost estimates; version `0.2.0` |
+| `SKILL.md` | portable | intake and workflow text for recommendations, constraints, pattern accounts, and cost estimates; version `0.2.0`. **Exclude** the Roar-only `name: roar-batch-job` and `license:` frontmatter lines. |
 | `references/request-schema.md` | portable | `resources.constraint`, `recommendation` in the report |
 | `assets/site-profile.template.yaml` | template | documents every new optional field (defaults keep old behavior) |
 | `references/slurm.template.md` | template | `--constraint` row |
 | `tests/run_tests.py` | portable | `OptionalFeatureTests` (15 tests) |
 | `tests/fixtures/example-hetero-profile.yaml` | portable | new fake fixture that exercises every optional field |
 | `tests/expected/*.sbatch` | portable | header only: version `0.2.0`. Upstream the header keeps `hpc-batch-job`; regenerate with `UPDATE_EXPECTED=1`. |
-| `CUSTOMIZING.md`, `CHANGELOG.md` | portable docs | guidance and changelog for the new fields |
+| `CUSTOMIZING.md` | portable docs | "Optional fields for more complex sites" section |
+| `CHANGELOG.md` | portable docs | only the `[0.2.0]` section. **Exclude** the "Roar (ICDS) unit copy" note and the "Roar customization" section. |
 
-Suggested upstream procedure: diff commit `f258a8b` against `c50b455` restricted to the files above, apply the diff with `roar-batch-job` → `hpc-batch-job` in paths, run `UPDATE_EXPECTED=1 python3 tests/run_tests.py`, and confirm that the only change to `tests/expected/*.sbatch` is the version line. Existing profiles validate unchanged, and every existing test case produces identical output apart from that line.
+Not part of the proposal: `assets/site-profile.yaml`, `references/site-policy.md`, `references/slurm.md`, `references/customization-checklist.md` (path rename only), `LICENSE`, `NOTICE`, `SECURITY.md`, `USING.md`, `adapters/`, `tools/roar-facts.sh`, `OPEN-QUESTIONS.md`, and `.gitignore`.
+
+Suggested upstream procedure: diff commit `f258a8b` against `c50b455` restricted to the files above, drop the excluded lines, apply the diff with `roar-batch-job` → `hpc-batch-job` in paths, run `UPDATE_EXPECTED=1 python3 tests/run_tests.py`, and confirm that the only change to `tests/expected/*.sbatch` is the version line. Existing profiles validate unchanged, and every existing test case produces identical output apart from that line.
 
 ---
 
@@ -43,7 +45,7 @@ Suggested upstream procedure: diff commit `f258a8b` against `c50b455` restricted
 
 **Change.** A partition may list `node_classes` instead. Each class has `name`, `features`, `cpus_per_node`, `mem_gb_per_node`, `gpus_per_node`, and `gpu_types`. A request is valid if **at least one class** has the requested GPU type and count, the constraint features, the CPUs per node, and the memory per node, all together. The error messages keep the old wording (for example, `exceeds the <partition> limit of N`) and add `for the node classes that match this request` when classes exist. They also report a combined miss (`no single node class in X has both N CPUs and M GB per node`) and a GPU-count miss (`no node in X has 3 a100 GPU(s) per node (GPU nodes: …)`). The `ready` report notes which classes fit. Partitions without `node_classes` behave exactly as before, because they are treated as a single class. Setting both partition-level hardware fields and `node_classes` is a profile error.
 
-**Upstream notes.** YAML anchors let a partition such as `sla-prio` reuse classes from other partitions (see this repo's `site-profile.yaml`). CUSTOMIZING.md step 3 should add `sinfo -o '%P|%f|%c|%m|%G|%D'` as the source for classes.
+**Upstream notes.** YAML anchors let a partition (for example, an allocation-only partition spanning all hardware) reuse classes from other partitions; the template comment could show this. CUSTOMIZING.md step 3 should add `sinfo -o '%P|%f|%c|%m|%G|%D'` as the source for classes.
 
 ### 2. Node feature constraints (`resources.constraint` → `--constraint`)
 
@@ -114,7 +116,7 @@ Setting `allowed_qos: []` almost worked, but produced the message `qos 'express'
 
 These came up during the Roar customization but need a decision before they are built.
 
-A. **Keep CPU-only jobs off GPU nodes (`node_classes[].gpu_only`).** In a mixed partition, the validator treats a GPU node class as fitting a CPU-only request. *Not needed for Roar:* ICDS confirmed that CPU-only jobs may run on GPU nodes, which matches the current behavior. It is still useful upstream for sites that reserve GPU nodes for GPU work: add `gpu_only: true` so CPU requests match only CPU classes. Possibly also add a class `constraint` that the renderer emits automatically when a request fits only one class family.
+A. **Keep CPU-only jobs off GPU nodes (`node_classes[].gpu_only`).** In a mixed partition, the validator treats a GPU node class as fitting a CPU-only request. That is correct for sites that allow CPU-only jobs on GPU nodes, but not for sites that reserve GPU nodes for GPU work: add `gpu_only: true` so CPU requests match only CPU classes. Possibly also add a class `constraint` that the renderer emits automatically when a request fits only one class family.
 
 B. **GPU cost in recommendations.** `cost_weight` is per partition. GPU types differ greatly in price (the ICDS docs say "more expensive nodes cost more"). A per-class `cost_weight`, or a per-GPU-type weight, would let the skill recommend the cheapest GPU type that meets a stated GPU-memory need.
 
@@ -130,22 +132,4 @@ G. **`conda_init` needs more than one line on many sites.** The field is a singl
 
 H. **Memory guidance.** CUSTOMIZING.md says to take `RealMemory` and subtract the OS reservation. On Roar the reservation is "< 10 GB" and unspecified. Recommend using the scheduler's allocatable memory (`sinfo %m` minus `MemSpecLimit`) and say so.
 
-I. **Licensing guidance for adopters.** Roar chose Apache-2.0 with a `NOTICE` file, because it requires derived copies to keep attribution and it disclaims liability. If the upstream template is released under Apache-2.0 too, CUSTOMIZING.md step 2 could tell adopters to add their own attribution lines to the template's `NOTICE` instead of replacing it. Adopters should keep the SKILL.md `license:` value short. This repo uses `Apache-2.0 (see LICENSE and NOTICE at the repository root)`, because installed skill directories are copied without the repository root.
-
----
-
-## Issues found in the Roar user guide (for ICDS, not the template)
-
-Found while reading https://docs.icds.psu.edu. Please confirm the correct values when verifying the profile.
-
-1. **System overview → QoS:** says "Roar has four QoS" and then lists five (normal, debug, express, interactive, preempt).
-2. **Compute hardware vs. Hardware requests `sinfo` example disagree:**
-   - A40 nodes: 1024 GB in the table, but 500 GB in `sinfo`.
-   - Single-V100 nodes: 512 GB in the table, but 256 GB in `sinfo`.
-   - The `sinfo` example includes CPU node types missing from the table: `basic` Broadwell with 24 cores and 126 GB, and `standard` Cascade Lake with 48 cores and 380 GB, plus Broadwell and Haswell.
-3. **Hardware requests:** says multiple features are "separated by commas". In current Slurm, AND is `&` and OR is `|`.
-4. **Resource requests:** the cost example leaves out the Standard partition script. It also shows `![][image1]` (a broken image) where the core calculation should be.
-5. **Batch jobs:** the `squeue` example shows `PARTITION open` (the old queue name), and `C = completed` should be `CD`.
-6. **Batch jobs:** `sbatch --export=VAR1=arg1, VAR2=arg2`. The space after the comma breaks the command.
-7. **Using containers:** the example scripts render `#SBATCH` as `# SBATCH` (a Markdown heading artifact), which Slurm ignores.
-8. **Typos:** "prempted" (System overview), "ineractively" and "genertaed" (Paid resources), "only only" (System overview), "specifing" (Using modules), "The can also be used" (Slurm scheduler).
+I. **Licensing guidance for adopters.** If the upstream template is released under a license with a `NOTICE` mechanism (such as Apache-2.0), CUSTOMIZING.md step 2 could tell adopters to add their own attribution lines to the template's `NOTICE` instead of replacing it. It should also tell adopters to keep the SKILL.md `license:` value short and self-explanatory (for example, `Apache-2.0 (see LICENSE and NOTICE at the repository root)`), because installed skill directories are copied without the repository root.

@@ -22,7 +22,7 @@ Status key: **open**, **assumed** (a provisional answer is in the draft; confirm
 | F3 | `AllowQos` per partition. Can `debug`, `express`, and `preempt` run on every partition? | **closed** | **No.** basic/standard/himem allow `normal,debug,express,preempt`; **sla-prio allows only `normal,reserved`**. The draft assumption was wrong. Per the project owner the skill goes further and sends **no `--qos` at all** on sla-prio, so the profile records `allowed_qos: []` there | `partitions[].allowed_qos` |
 | F4 | QoS `MaxWall` and per-user limits (`MaxJobsPU`, `MaxTRESPU`) | **closed** | `debug` 4 h, `MaxTRES cpu=64,mem=512G,node=2`, `MaxJobsPU=1`, `MaxSubmitPU=1`, `DenyOnLimit`; `preempt` 48 h, `UsageFactor 0.8`; `express` no MaxWall, `UsageFactor 2.0`; `normal` and `reserved` no limits of their own | `qos[]`, `site-policy.md` |
 | F5 | Real node classes: features, cores, `RealMemory`, `MemSpecLimit`, and GPUs per node | **closed** | 13 classes recorded in the profile, each with its real Slurm features | `partitions[].node_classes` |
-| F6 | Hardware table vs. `sinfo` example: A40 memory (1024 vs. 500 GB), single-V100 memory (512 vs. 256 GB), and whether the Broadwell, Haswell, and Cascade Lake CPU nodes in the example still exist | **closed** | **The user guide is wrong twice.** A40 nodes have `RealMemory=505000` (493 GB), not 1024 GB. Single-V100 (haswell) nodes have `RealMemory=247000` (241 GB), not 512 GB. Broadwell (p100), Haswell (v100) and Cascade Lake nodes all still exist; there are also 4 CPU-only Cascade Lake nodes the profile had missed. **Report both memory errors to ICDS** | `node_classes`; doc fixes still to be reported |
+| F6 | Hardware table vs. `sinfo` example: A40 memory (1024 vs. 500 GB), single-V100 memory (512 vs. 256 GB), and whether the Broadwell, Haswell, and Cascade Lake CPU nodes in the example still exist | **closed** | **The user guide is wrong twice.** A40 nodes have `RealMemory=505000` (493 GB), not 1024 GB. Single-V100 (haswell) nodes have `RealMemory=247000` (241 GB), not 512 GB. Broadwell (p100), Haswell (v100) and Cascade Lake nodes all still exist; there are also 4 CPU-only Cascade Lake nodes the profile had missed. **Report both memory errors to ICDS** | `node_classes`; doc fixes still to be reported ([below](#issues-found-in-the-roar-user-guide)) |
 | F7 | Memory reserved for the OS per node (`MemSpecLimit`; the guide says "< 10 GB") | **closed** | **No node sets `MemSpecLimit`.** `RealMemory` is already net of the OS reservation, so nothing is subtracted from it | `node_classes[].mem_gb_per_node` |
 | F8 | `TRESBillingWeights` per partition, as the relative cost per core | **closed** | basic `CPU=71.76,Mem=17.94G`; standard `CPU=144.44,Mem=18.05G`; himem `CPU=197.88,Mem=9.89G`; sla-prio all zero. Relative per core: **basic 1.00, standard 2.01, himem 2.76**. The weights also confirm the 4 / 8 / 20 GB-per-core ratios exactly | `partitions[].cost_weight` |
 | F9 | Allocation account type codes (the `<type>` in `<prefix>_<type>_<suffix>`) | **closed** | Codes in use: `bc`, `sc`, `hc`, `sp`, `a100`, `a1001g`, `a1003g`, `p100`, `gh200`, `reserved`. Credit-side codes: `cr` (319), `crch` (205), `credits` (3) | allocation `pattern` in `accounts` |
@@ -67,11 +67,28 @@ Status key: **open**, **assumed** (a provisional answer is in the draft; confirm
 
 ## Still to do
 
-1. **Report the user-guide errors to ICDS** (F6): the A40 memory (1024 GB documented, 493 GB real) and the single-V100 memory (512 GB documented, 241 GB real). Optionally raise P12 at the same time.
+1. **Report the user-guide errors to ICDS** (F6, and the [list below](#issues-found-in-the-roar-user-guide)): the A40 memory (1024 GB documented, 493 GB real) and the single-V100 memory (512 GB documented, 241 GB real). Optionally raise P12 at the same time.
 2. **Ask ICDS P10** (writing to `/storage/group`, and whether home is ever acceptable) and **P13** (MIG slice memory).
 3. **Start R1** with the Office of Technology Management, then flip the repo public (R2).
 4. **Name the R4 reviewers** and record them in `CHANGELOG.md`.
 5. **Re-verify** after the next maintenance window, and whenever partitions, limits, QoS, accounts, or GPU hardware change. Re-run `tools/roar-facts.sh` and update `policy_last_verified` in both the profile and `site-policy.md`.
+
+## Issues found in the Roar user guide
+
+Found while reading https://docs.icds.psu.edu. Report these to ICDS (see Still to do, item 1).
+
+1. **System overview → QoS:** says "Roar has four QoS" and then lists five (normal, debug, express, interactive, preempt).
+2. **Compute hardware vs. Hardware requests `sinfo` example disagree:**
+   - A40 nodes: 1024 GB in the table, but 500 GB in `sinfo`.
+   - Single-V100 nodes: 512 GB in the table, but 256 GB in `sinfo`.
+   - **Confirmed by F6:** the `sinfo` values are right and the table is wrong (A40 493 GB, single-V100 241 GB).
+   - The `sinfo` example includes CPU node types missing from the table: `basic` Broadwell with 24 cores and 126 GB, and `standard` Cascade Lake with 48 cores and 380 GB, plus Broadwell and Haswell.
+3. **Hardware requests:** says multiple features are "separated by commas". In current Slurm, AND is `&` and OR is `|`.
+4. **Resource requests:** the cost example leaves out the Standard partition script. It also shows `![][image1]` (a broken image) where the core calculation should be.
+5. **Batch jobs:** the `squeue` example shows `PARTITION open` (the old queue name), and `C = completed` should be `CD`.
+6. **Batch jobs:** `sbatch --export=VAR1=arg1, VAR2=arg2`. The space after the comma breaks the command.
+7. **Using containers:** the example scripts render `#SBATCH` as `# SBATCH` (a Markdown heading artifact), which Slurm ignores.
+8. **Typos:** "prempted" (System overview), "ineractively" and "genertaed" (Paid resources), "only only" (System overview), "specifing" (Using modules), "The can also be used" (Slurm scheduler).
 
 ## Collecting cluster facts
 
